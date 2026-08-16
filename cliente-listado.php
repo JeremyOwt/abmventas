@@ -1,7 +1,8 @@
 <?php
 
-include_once "config.php";
-include_once "entidades/cliente.php";
+include_once "app/Core/config.php";
+requerirLogin();
+include_once "app/Modelos/cliente.php";
 $pg = "Listado de clientes";
 
 $cliente = new Cliente();

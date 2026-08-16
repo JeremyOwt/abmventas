@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../conexion.php';
+require_once __DIR__ . '/../Core/conexion.php';
 
 class Usuario {
     private $idusuario;
@@ -8,6 +8,7 @@ class Usuario {
     private $nombre;
     private $apellido;
     private $correo;
+    private $rol;
 
     public function __construct(){
 
@@ -30,78 +31,66 @@ class Usuario {
         $this->nombre = isset($request["txtNombre"])? $request["txtNombre"] : "";
         $this->apellido = isset($request["txtApellido"])? $request["txtApellido"]: "";
         $this->correo = isset($request["txtCorreo"])? $request["txtCorreo"]: "";
+        $this->rol = isset($request["lstRol"]) && in_array($request["lstRol"], array("administrador", "vendedor")) ? $request["lstRol"] : "vendedor";
     }
 
     public function insertar(){
         $mysqli = obtenerConexion();
-        $sql = "INSERT INTO usuarios (
-                    usuario, 
-                    clave, 
-                    nombre,
-                    apellido, 
-                    correo
-                ) VALUES (
-                    '" . $this->usuario ."', 
-                    '" . $this->clave ."', 
-                    '" . $this->nombre ."',
-                    '" . $this->apellido ."',
-                    '" . $this->correo ."'
-                );";
-        if (!$mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
+        $stmt = $mysqli->prepare(
+            "INSERT INTO usuarios (usuario, clave, nombre, apellido, correo, rol) VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        $stmt->bind_param("ssssss", $this->usuario, $this->clave, $this->nombre, $this->apellido, $this->correo, $this->rol);
+        if (!$stmt->execute()) {
+            printf("Error en query: %s\n", $stmt->error);
         }
         $this->idusuario = $mysqli->insert_id;
+        $stmt->close();
         $mysqli->close();
     }
 
     public function actualizar(){
         $mysqli = obtenerConexion();
-        $sql = "";
+        $this->idusuario = (int)$this->idusuario;
 
         if($this->clave != ""){
-            $sql = "UPDATE usuarios SET
-                usuario = '$this->usuario',
-                nombre = '$this->nombre',
-                apellido = '$this->apellido',
-                clave = '$this->clave',
-                correo = '$this->correo'
-                WHERE idusuario = " . $this->idusuario;
+            $stmt = $mysqli->prepare(
+                "UPDATE usuarios SET usuario = ?, nombre = ?, apellido = ?, clave = ?, correo = ?, rol = ? WHERE idusuario = ?"
+            );
+            $stmt->bind_param("ssssssi", $this->usuario, $this->nombre, $this->apellido, $this->clave, $this->correo, $this->rol, $this->idusuario);
         } else {
-            $sql = "UPDATE usuarios SET
-                usuario = '$this->usuario',
-                nombre = '$this->nombre',
-                apellido = '$this->apellido',
-                correo = '$this->correo'
-                WHERE idusuario = " . $this->idusuario;
+            $stmt = $mysqli->prepare(
+                "UPDATE usuarios SET usuario = ?, nombre = ?, apellido = ?, correo = ?, rol = ? WHERE idusuario = ?"
+            );
+            $stmt->bind_param("sssssi", $this->usuario, $this->nombre, $this->apellido, $this->correo, $this->rol, $this->idusuario);
         }
-        if (!$mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
+        if (!$stmt->execute()) {
+            printf("Error en query: %s\n", $stmt->error);
         }
+        $stmt->close();
         $mysqli->close();
     }
 
     public function eliminar(){
         $mysqli = obtenerConexion();
-        $sql = "DELETE FROM usuarios WHERE idusuario = " . $this->idusuario;
-        if (!$mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
+        $this->idusuario = (int)$this->idusuario;
+        $stmt = $mysqli->prepare("DELETE FROM usuarios WHERE idusuario = ?");
+        $stmt->bind_param("i", $this->idusuario);
+        if (!$stmt->execute()) {
+            printf("Error en query: %s\n", $stmt->error);
         }
+        $stmt->close();
         $mysqli->close();
     }
 
     public function obtenerPorId(){
         $mysqli = obtenerConexion();
-        $sql = "SELECT idusuario, 
-                        usuario, 
-                        clave,
-                        nombre,
-                        apellido, 
-                        correo
-                FROM usuarios 
-                WHERE idusuario = " . $this->idusuario;
-        if (!$resultado = $mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
-        }
+        $this->idusuario = (int)$this->idusuario;
+        $stmt = $mysqli->prepare(
+            "SELECT idusuario, usuario, clave, nombre, apellido, correo, rol FROM usuarios WHERE idusuario = ?"
+        );
+        $stmt->bind_param("i", $this->idusuario);
+        $stmt->execute();
+        $resultado = $stmt->get_result();
         if($fila = $resultado->fetch_assoc()){
             $this->idusuario = $fila["idusuario"];
             $this->usuario = $fila["usuario"];
@@ -109,23 +98,21 @@ class Usuario {
             $this->nombre = $fila["nombre"];
             $this->apellido = $fila["apellido"];
             $this->correo = $fila["correo"];
+            $this->rol = $fila["rol"];
         }
+        $stmt->close();
         $mysqli->close();
     }
 
-    public function obtenerPorUsuario($usuario, $idusuario=""){
+    public function obtenerPorUsuario($usuario, $idusuario=0){
         $mysqli = obtenerConexion();
-        $sql = "SELECT idusuario, 
-                        usuario, 
-                        clave,
-                        nombre,
-                        apellido, 
-                        correo
-                FROM usuarios 
-                WHERE usuario = '$usuario' AND idusuario <> '$idusuario'";
-        if (!$resultado = $mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
-        }
+        $idusuario = (int)$idusuario;
+        $stmt = $mysqli->prepare(
+            "SELECT idusuario, usuario, clave, nombre, apellido, correo, rol FROM usuarios WHERE usuario = ? AND idusuario <> ?"
+        );
+        $stmt->bind_param("si", $usuario, $idusuario);
+        $stmt->execute();
+        $resultado = $stmt->get_result();
         if($fila = $resultado->fetch_assoc()){
             $this->idusuario = $fila["idusuario"];
             $this->usuario = $fila["usuario"];
@@ -133,26 +120,26 @@ class Usuario {
             $this->nombre = $fila["nombre"];
             $this->apellido = $fila["apellido"];
             $this->correo = $fila["correo"];
+            $this->rol = $fila["rol"];
+            $stmt->close();
+            $mysqli->close();
             return true;
         } else {
+            $stmt->close();
+            $mysqli->close();
             return false;
         }
-        $mysqli->close();
     }
 
-    public function obtenerPorCorreo($correo, $idusuario=""){
+    public function obtenerPorCorreo($correo, $idusuario=0){
         $mysqli = obtenerConexion();
-        $sql = "SELECT idusuario, 
-                        usuario, 
-                        clave,
-                        nombre,
-                        apellido, 
-                        correo
-                FROM usuarios 
-                WHERE correo = '$correo' AND idusuario <> '$idusuario'";
-        if (!$resultado = $mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
-        }
+        $idusuario = (int)$idusuario;
+        $stmt = $mysqli->prepare(
+            "SELECT idusuario, usuario, clave, nombre, apellido, correo, rol FROM usuarios WHERE correo = ? AND idusuario <> ?"
+        );
+        $stmt->bind_param("si", $correo, $idusuario);
+        $stmt->execute();
+        $resultado = $stmt->get_result();
         if($fila = $resultado->fetch_assoc()){
             $this->idusuario = $fila["idusuario"];
             $this->usuario = $fila["usuario"];
@@ -160,16 +147,20 @@ class Usuario {
             $this->nombre = $fila["nombre"];
             $this->apellido = $fila["apellido"];
             $this->correo = $fila["correo"];
+            $this->rol = $fila["rol"];
+            $stmt->close();
+            $mysqli->close();
             return true;
         } else {
+            $stmt->close();
+            $mysqli->close();
             return false;
         }
-        $mysqli->close();
     }
 
     public function obtenerTodos(){
         $mysqli = obtenerConexion();
-        $sql = "SELECT idusuario, usuario, clave, nombre, apellido, correo FROM usuarios";
+        $sql = "SELECT idusuario, usuario, clave, nombre, apellido, correo, rol FROM usuarios";
         if (!$resultado = $mysqli->query($sql)) {
             printf("Error en query: %s\n", $mysqli->error . " " . $sql);
         }
@@ -183,6 +174,7 @@ class Usuario {
                 $entidadAux->nombre = $fila["nombre"];
                 $entidadAux->apellido = $fila["apellido"];
                 $entidadAux->correo = $fila["correo"];
+                $entidadAux->rol = $fila["rol"];
                 $aResultado[] = $entidadAux;
             }
         }

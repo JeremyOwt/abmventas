@@ -1,0 +1,113 @@
+<?php
+
+include_once "app/Core/config.php";
+requerirLogin();
+include_once "app/Modelos/venta.php";
+include_once "app/Modelos/pagomercadopago.php";
+require_once "app/Servicios/MercadoPagoService.php";
+
+$pg = "Cobrar con Mercado Pago";
+
+$idVenta = intval($_GET["idventa"] ?? 0);
+if ($idVenta <= 0) {
+    die("Venta inválida.");
+}
+
+$venta = new Venta();
+$datosVenta = $venta->obtenerParaComprobante($idVenta);
+if (!$datosVenta) {
+    die("No se encontró la venta solicitada.");
+}
+
+if ($_POST && isset($_POST["btnGenerarLink"])) {
+    if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
+        die("Error de seguridad (CSRF).");
+    }
+
+    $pago = new PagoMercadoPago();
+    $idPago = $pago->crear($idVenta, $datosVenta["total"]);
+
+    try {
+        $resultado = MercadoPagoService::crearPreferencia([
+            "idventa" => $idVenta,
+            "titulo" => $datosVenta["producto"],
+            "cantidad" => $datosVenta["cantidad"],
+            "precio_unitario" => $datosVenta["preciounitario"],
+        ]);
+        $pago->actualizarPreferencia($idPago, $resultado["preference_id"], $resultado["init_point"]);
+    } catch (MercadoPagoNoConfiguradoException $e) {
+        $pago->actualizarError($idPago, $e->getMessage());
+    } catch (MercadoPagoApiException $e) {
+        $pago->actualizarError($idPago, $e->getMessage());
+    }
+
+    header("Location: mercadopago-pagar.php?idventa=$idVenta");
+    exit;
+}
+
+$pago = (new PagoMercadoPago())->obtenerPorVenta($idVenta);
+
+include_once "header.php";
+?>
+
+        <!-- Begin Page Content -->
+        <div class="container-fluid">
+
+          <h1 class="h3 mb-4 text-gray-800">Cobrar con Mercado Pago - Venta #<?php echo $idVenta; ?></h1>
+
+          <div class="row">
+            <div class="col-12 col-lg-8">
+              <div class="card shadow mb-4">
+                <div class="card-body">
+                  <p><strong>Cliente:</strong> <?php echo htmlspecialchars($datosVenta["cliente"]); ?></p>
+                  <p><strong>Producto:</strong> <?php echo htmlspecialchars($datosVenta["producto"]); ?> x <?php echo intval($datosVenta["cantidad"]); ?></p>
+                  <p><strong>Total a cobrar:</strong> $ <?php echo number_format($datosVenta["total"], 2, ",", "."); ?></p>
+
+                  <?php if (!MercadoPagoService::estaConfigurado()): ?>
+                    <div class="alert alert-warning">
+                      <i class="fas fa-exclamation-triangle"></i>
+                      Mercado Pago todavía no está configurado en este sistema
+                      (falta el access token en <code>app/Core/config.php</code>).
+                      Se puede simular el flujo, pero no se puede generar un link de pago real hasta configurarlo.
+                    </div>
+                  <?php endif; ?>
+
+                  <?php if ($pago): ?>
+                    <hr>
+                    <h5>Estado del pago</h5>
+                    <p>
+                      Estado:
+                      <span class="badge <?php echo $pago->estado === "aprobado" ? "badge-success" : ($pago->estado === "error" || $pago->estado === "rechazado" ? "badge-danger" : "badge-secondary"); ?>">
+                        <?php echo ucfirst($pago->estado); ?>
+                      </span>
+                    </p>
+                    <?php if ($pago->init_point): ?>
+                      <p>
+                        <a href="<?php echo htmlspecialchars($pago->init_point); ?>" target="_blank" class="btn btn-primary">
+                          <i class="fas fa-external-link-alt"></i> Abrir link de pago
+                        </a>
+                      </p>
+                    <?php endif; ?>
+                    <?php if ($pago->detalle_error): ?>
+                      <div class="alert alert-danger"><?php echo htmlspecialchars($pago->detalle_error); ?></div>
+                    <?php endif; ?>
+                  <?php else: ?>
+                    <hr>
+                    <form method="POST">
+                      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(obtenerCsrfToken()); ?>">
+                      <button type="submit" name="btnGenerarLink" class="btn btn-primary">Generar link de pago</button>
+                    </form>
+                  <?php endif; ?>
+
+                  <a href="venta-listado.php" class="btn btn-secondary mt-3">Volver al listado de ventas</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <!-- /.container-fluid -->
+
+      </div>
+      <!-- End of Main Content -->
+<?php include_once "footer.php"; ?>

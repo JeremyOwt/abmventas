@@ -1,12 +1,13 @@
 <?php
+include_once "app/Core/config.php";
+requerirRol(["administrador"]);
+include_once "app/Modelos/venta.php";
+
 $dia = date("d");
 $mes = date("m");
 $anio = date("Y");
 header("Content-Type: text/csv; charset=utf-8");
 header("Content-Disposition: attachment; filename=reporte-$anio-$mes-$dia.csv");
-
-include_once "config.php";
-include_once "entidades/venta.php";
 
 $ventaEntidad = new Venta();
 $aVentas = $ventaEntidad->cargarGrilla();

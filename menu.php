@@ -37,6 +37,9 @@
     <div class="bg-white py-2 collapse-inner rounded">
       <a class="collapse-item" href="cliente-formulario.php">Nuevo cliente</a>
       <a class="collapse-item" href="cliente-listado.php">Listado de clientes</a>
+      <div class="collapse-divider"></div>
+      <a class="collapse-item" href="localidad-formulario.php">Nueva localidad</a>
+      <a class="collapse-item" href="localidad-listado.php">Listado de localidades</a>
     </div>
   </div>
 </li>
@@ -49,9 +52,14 @@
   </a>
   <div id="collapseProductos" class="collapse" aria-labelledby="headingUtilities" data-parent="#accordionSidebar">
     <div class="bg-white py-2 collapse-inner rounded">
+      <?php if (esAdministrador()): ?>
       <a class="collapse-item" href="producto-formulario.php">Nuevo producto</a>
+      <?php endif; ?>
       <a class="collapse-item" href="producto-listado.php">Listado de productos</a>
       <a class="collapse-item" href="tipoproducto-listado.php">Tipo de productos</a>
+      <?php if (esAdministrador()): ?>
+      <a class="collapse-item" href="movimiento-listado.php">Movimientos de stock</a>
+      <?php endif; ?>
     </div>
   </div>
 </li>
@@ -73,6 +81,7 @@
   </div>
 </li>
 
+<?php if (esAdministrador()): ?>
 <!-- Divider -->
 <hr class="sidebar-divider d-none d-md-block">
 <li class="nav-item">
@@ -87,12 +96,13 @@
     </div>
   </div>
 </li>
+<?php endif; ?>
 <!-- Divider -->
 <hr class="sidebar-divider d-none d-md-block">
 
 <!-- Sidebar Toggler (Sidebar) -->
 <div class="text-center d-none d-md-inline">
-  <button class="rounded-circle border-0" id="sidebarToggle"></button>
+  <button type="button" class="rounded-circle border-0" id="sidebarToggle"></button>
 </div>
 
 </ul>

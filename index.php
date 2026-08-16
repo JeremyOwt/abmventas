@@ -1,18 +1,52 @@
 <?php
-include_once "config.php";
-include_once "entidades/venta.php";
+include_once "app/Core/config.php";
+requerirLogin();
+include_once "app/Modelos/venta.php";
+include_once "app/Modelos/producto.php";
 
-$venta = new Venta();
+function calcularVariacion($actual, $anterior) {
+    if ($anterior > 0) {
+        return (($actual - $anterior) / $anterior) * 100;
+    }
+    return $actual > 0 ? 100 : 0;
+}
 
-$mesActual = date("n"); // Mes actual sin cero inicial (1-12)
-$anioActual = date("Y"); // Año actual (ej: 2025)
+if (esAdministrador()) {
+    $venta = new Venta();
 
-$facturacionMensual = $venta->obtenerFacturacionMensual($mesActual, $anioActual);
-$facturacionAnual = $venta->obtenerFacturacionAnual($anioActual);
+    $mesActual = intval(date("n"));
+    $anioActual = intval(date("Y"));
+    $mesAnterior = $mesActual == 1 ? 12 : $mesActual - 1;
+    $anioDelMesAnterior = $mesActual == 1 ? $anioActual - 1 : $anioActual;
+
+    $facturacionMensual = $venta->obtenerFacturacionMensual($mesActual, $anioActual);
+    $facturacionMesAnterior = $venta->obtenerFacturacionMensual($mesAnterior, $anioDelMesAnterior);
+
+    $facturacionAnual = $venta->obtenerFacturacionAnual($anioActual);
+    $facturacionAnioAnterior = $venta->obtenerFacturacionAnual($anioActual - 1);
+
+    $gananciaMensual = $venta->obtenerGananciaMensual($mesActual, $anioActual);
+
+    $variacionMensual = calcularVariacion($facturacionMensual, $facturacionMesAnterior);
+    $variacionAnual = calcularVariacion($facturacionAnual, $facturacionAnioAnterior);
+
+    $nombresMeses = array(1 => "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic");
+    $facturacionPorMes = $venta->obtenerFacturacionPorMes($anioActual);
+    $etiquetasMeses = array_values($nombresMeses);
+    $datosPorMes = array_values($facturacionPorMes);
+
+    $topProductos = $venta->obtenerFacturacionPorProducto($anioActual, 5);
+    $etiquetasProductos = array_column($topProductos, "producto");
+    $datosProductos = array_column($topProductos, "total");
+    $coloresProductos = array("#4e73df", "#1cc88a", "#36b9cc", "#f6c23e", "#e74a3b");
+
+    $productoParaStock = new Producto();
+    $productosStockBajo = $productoParaStock->obtenerConStockBajo();
+}
 
 $pg = "Inicio";
 
-include_once("header.php"); 
+include_once("header.php");
 
 ?>
 
@@ -22,13 +56,44 @@ include_once("header.php");
           <!-- Page Heading -->
           <div class="d-sm-flex align-items-center justify-content-between mb-4">
             <h1 class="h3 mb-0 text-gray-800">Inicio</h1>
+            <?php if (esAdministrador()): ?>
             <a href="reporte.php" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm"><i class="fas fa-download fa-sm text-white-50"></i> Generar Reporte</a>
+            <?php endif; ?>
           </div>
 
+          <?php if (!esAdministrador()): ?>
+          <div class="row">
+            <div class="col-12">
+              <div class="card shadow mb-4">
+                <div class="card-body">
+                  <h5 class="font-weight-bold mb-3">¿Qué querés hacer?</h5>
+                  <a href="venta-formulario.php" class="btn btn-primary mr-2 mb-2"><i class="fas fa-cash-register"></i> Nueva venta</a>
+                  <a href="cliente-formulario.php" class="btn btn-primary mr-2 mb-2"><i class="fas fa-user-plus"></i> Nuevo cliente</a>
+                  <a href="venta-listado.php" class="btn btn-secondary mr-2 mb-2"><i class="fas fa-list"></i> Ver ventas</a>
+                  <a href="producto-listado.php" class="btn btn-secondary mr-2 mb-2"><i class="fas fa-boxes"></i> Ver stock</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <?php else: ?>
+          <?php if (count($productosStockBajo) > 0): ?>
+          <div class="row">
+            <div class="col-12">
+              <div class="alert alert-warning" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <strong><?php echo count($productosStockBajo); ?> producto<?php echo count($productosStockBajo) > 1 ? "s" : ""; ?> con stock bajo:</strong>
+                <?php foreach ($productosStockBajo as $indice => $p): ?>
+                    <?php echo htmlspecialchars($p["nombre"]); ?> (<?php echo $p["cantidad"]; ?>/<?php echo $p["stock_minimo"]; ?>)<?php echo $indice < count($productosStockBajo) - 1 ? ", " : ""; ?>
+                <?php endforeach; ?>
+                <a href="producto-listado.php" class="alert-link ml-2">Ver listado</a>
+              </div>
+            </div>
+          </div>
+          <?php endif; ?>
           <!-- Content Row -->
           <div class="row">
 
-            <!-- Earnings (Monthly) Card Example -->
+            <!-- Facturación mensual -->
             <div class="col-xl-3 col-md-6 mb-4">
               <div class="card border-left-primary shadow h-100 py-2">
                 <div class="card-body">
@@ -36,8 +101,12 @@ include_once("header.php");
                     <div class="col mr-2">
                       <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Facturación (mensual)</div>
                       <div class="h5 mb-0 font-weight-bold text-gray-800">
-    $ <?php echo number_format($facturacionMensual, 2, ",", "."); ?>
-</div>
+                        $ <?php echo number_format($facturacionMensual, 2, ",", "."); ?>
+                      </div>
+                      <div class="small mt-1 <?php echo $variacionMensual >= 0 ? "text-success" : "text-danger"; ?>">
+                        <i class="fas <?php echo $variacionMensual >= 0 ? "fa-arrow-up" : "fa-arrow-down"; ?>"></i>
+                        <?php echo number_format(abs($variacionMensual), 1, ",", "."); ?>% vs. mes anterior
+                      </div>
                     </div>
                     <div class="col-auto">
                       <i class="fas fa-calendar fa-2x text-gray-300"></i>
@@ -47,7 +116,7 @@ include_once("header.php");
               </div>
             </div>
 
-            <!-- Earnings (Monthly) Card Example -->
+            <!-- Facturación anual -->
             <div class="col-xl-3 col-md-6 mb-4">
               <div class="card border-left-success shadow h-100 py-2">
                 <div class="card-body">
@@ -55,8 +124,12 @@ include_once("header.php");
                     <div class="col mr-2">
                       <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Facturación (anual)</div>
                       <div class="h5 mb-0 font-weight-bold text-gray-800">
-    $ <?php echo number_format($facturacionAnual, 2, ",", "."); ?>
-</div>
+                        $ <?php echo number_format($facturacionAnual, 2, ",", "."); ?>
+                      </div>
+                      <div class="small mt-1 <?php echo $variacionAnual >= 0 ? "text-success" : "text-danger"; ?>">
+                        <i class="fas <?php echo $variacionAnual >= 0 ? "fa-arrow-up" : "fa-arrow-down"; ?>"></i>
+                        <?php echo number_format(abs($variacionAnual), 1, ",", "."); ?>% vs. año anterior
+                      </div>
                     </div>
                     <div class="col-auto">
                       <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
@@ -66,6 +139,27 @@ include_once("header.php");
               </div>
             </div>
 
+            <!-- Ganancia mensual -->
+            <div class="col-xl-3 col-md-6 mb-4">
+              <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                  <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                      <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Ganancia (mensual)</div>
+                      <div class="h5 mb-0 font-weight-bold text-gray-800">
+                        $ <?php echo number_format($gananciaMensual, 2, ",", "."); ?>
+                      </div>
+                      <div class="small mt-1 text-muted">
+                        según costo actual de cada producto
+                      </div>
+                    </div>
+                    <div class="col-auto">
+                      <i class="fas fa-chart-line fa-2x text-gray-300"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
 
           </div>
 
@@ -73,77 +167,163 @@ include_once("header.php");
 
           <div class="row">
 
-            <!-- Area Chart -->
+            <!-- Gráfico de facturación mensual -->
             <div class="col-xl-8 col-lg-7">
               <div class="card shadow mb-4">
-                <!-- Card Header - Dropdown -->
-                <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                  <h6 class="m-0 font-weight-bold text-primary">Earnings Overview</h6>
-                  <div class="dropdown no-arrow">
-                    <a class="dropdown-toggle" href="#" role="button" id="dropdownMenuLink" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                      <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
-                    </a>
-                    <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownMenuLink">
-                      <div class="dropdown-header">Dropdown Header:</div>
-                      <a class="dropdown-item" href="#">Action</a>
-                      <a class="dropdown-item" href="#">Another action</a>
-                      <div class="dropdown-divider"></div>
-                      <a class="dropdown-item" href="#">Something else here</a>
-                    </div>
-                  </div>
+                <div class="card-header py-3">
+                  <h6 class="m-0 font-weight-bold text-primary">Facturación mensual (<?php echo $anioActual; ?>)</h6>
                 </div>
                 <!-- Card Body -->
                 <div class="card-body">
                   <div class="chart-area">
-                    <canvas id="myAreaChart"></canvas>
+                    <?php if (array_sum($datosPorMes) > 0): ?>
+                      <canvas id="graficoFacturacion"></canvas>
+                    <?php else: ?>
+                      <div class="text-center text-muted py-5">Todavía no hay ventas cargadas este año.</div>
+                    <?php endif; ?>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Pie Chart -->
+            <!-- Gráfico de productos -->
             <div class="col-xl-4 col-lg-5">
               <div class="card shadow mb-4">
-                <!-- Card Header - Dropdown -->
-                <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                  <h6 class="m-0 font-weight-bold text-primary">Ganancia por productos</h6>
-                  <div class="dropdown no-arrow">
-                    <a class="dropdown-toggle" href="#" role="button" id="dropdownMenuLink" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                      <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
-                    </a>
-                    <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownMenuLink">
-                      <div class="dropdown-header">Dropdown Header:</div>
-                      <a class="dropdown-item" href="#">Action</a>
-                      <a class="dropdown-item" href="#">Another action</a>
-                      <div class="dropdown-divider"></div>
-                      <a class="dropdown-item" href="#">Something else here</a>
-                    </div>
-                  </div>
+                <div class="card-header py-3">
+                  <h6 class="m-0 font-weight-bold text-primary">Top productos por facturación</h6>
                 </div>
                 <!-- Card Body -->
                 <div class="card-body">
                   <div class="chart-pie pt-4 pb-2">
-                    <canvas id="myPieChart"></canvas>
+                    <?php if (count($topProductos) > 0): ?>
+                      <canvas id="graficoProductos"></canvas>
+                    <?php else: ?>
+                      <div class="text-center text-muted py-5">Todavía no hay ventas cargadas este año.</div>
+                    <?php endif; ?>
                   </div>
+                  <?php if (count($topProductos) > 0): ?>
                   <div class="mt-4 text-center small">
-                    <span class="mr-2">
-                      <i class="fas fa-circle text-primary"></i> Direct
-                    </span>
-                    <span class="mr-2">
-                      <i class="fas fa-circle text-success"></i> Social
-                    </span>
-                    <span class="mr-2">
-                      <i class="fas fa-circle text-info"></i> Referral
-                    </span>
+                    <?php foreach ($topProductos as $indice => $prod): ?>
+                      <span class="mr-2">
+                        <i class="fas fa-circle" style="color: <?php echo $coloresProductos[$indice % count($coloresProductos)]; ?>"></i>
+                        <?php echo htmlspecialchars($prod["producto"]); ?>
+                      </span>
+                    <?php endforeach; ?>
                   </div>
+                  <?php endif; ?>
                 </div>
               </div>
             </div>
           </div>
+          <?php endif; ?>
 
         </div>
         <!-- /.container-fluid -->
 
       </div>
       <!-- End of Main Content -->
+
+      <?php if (esAdministrador() && (array_sum($datosPorMes) > 0 || count($topProductos) > 0)): ?>
+      <script>
+        Chart.defaults.global.defaultFontFamily = 'Nunito', '-apple-system,system-ui,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+        Chart.defaults.global.defaultFontColor = '#858796';
+
+        <?php if (array_sum($datosPorMes) > 0): ?>
+        new Chart(document.getElementById("graficoFacturacion"), {
+          type: 'line',
+          data: {
+            labels: <?php echo json_encode($etiquetasMeses); ?>,
+            datasets: [{
+              label: "Facturación",
+              lineTension: 0.3,
+              backgroundColor: "rgba(78, 115, 223, 0.05)",
+              borderColor: "rgba(78, 115, 223, 1)",
+              pointRadius: 3,
+              pointBackgroundColor: "rgba(78, 115, 223, 1)",
+              pointBorderColor: "rgba(78, 115, 223, 1)",
+              pointHoverRadius: 3,
+              pointHoverBackgroundColor: "rgba(78, 115, 223, 1)",
+              pointHoverBorderColor: "rgba(78, 115, 223, 1)",
+              pointHitRadius: 10,
+              pointBorderWidth: 2,
+              data: <?php echo json_encode($datosPorMes); ?>,
+            }],
+          },
+          options: {
+            maintainAspectRatio: false,
+            layout: { padding: { left: 10, right: 25, top: 25, bottom: 0 } },
+            scales: {
+              xAxes: [{ gridLines: { display: false, drawBorder: false }, ticks: { maxTicksLimit: 12 } }],
+              yAxes: [{
+                ticks: {
+                  maxTicksLimit: 5,
+                  padding: 10,
+                  callback: function(value) { return '$' + value.toLocaleString('es-AR'); }
+                },
+                gridLines: { color: "rgb(234, 236, 244)", zeroLineColor: "rgb(234, 236, 244)", drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] }
+              }],
+            },
+            legend: { display: false },
+            tooltips: {
+              backgroundColor: "rgb(255,255,255)",
+              bodyFontColor: "#858796",
+              titleMarginBottom: 10,
+              titleFontColor: '#6e707e',
+              titleFontSize: 14,
+              borderColor: '#dddfeb',
+              borderWidth: 1,
+              xPadding: 15,
+              yPadding: 15,
+              displayColors: false,
+              intersect: false,
+              mode: 'index',
+              caretPadding: 10,
+              callbacks: {
+                label: function(tooltipItem) {
+                  return 'Facturación: $' + Number(tooltipItem.yLabel).toLocaleString('es-AR');
+                }
+              }
+            }
+          }
+        });
+        <?php endif; ?>
+
+        <?php if (count($topProductos) > 0): ?>
+        new Chart(document.getElementById("graficoProductos"), {
+          type: 'doughnut',
+          data: {
+            labels: <?php echo json_encode($etiquetasProductos); ?>,
+            datasets: [{
+              data: <?php echo json_encode($datosProductos); ?>,
+              backgroundColor: <?php echo json_encode(array_slice($coloresProductos, 0, max(count($etiquetasProductos), 1))); ?>,
+              hoverBorderColor: "rgba(234, 236, 244, 1)",
+            }],
+          },
+          options: {
+            maintainAspectRatio: false,
+            tooltips: {
+              backgroundColor: "rgb(255,255,255)",
+              bodyFontColor: "#858796",
+              borderColor: '#dddfeb',
+              borderWidth: 1,
+              xPadding: 15,
+              yPadding: 15,
+              displayColors: false,
+              caretPadding: 10,
+              callbacks: {
+                label: function(tooltipItem, data) {
+                  var label = data.labels[tooltipItem.index];
+                  var valor = data.datasets[0].data[tooltipItem.index];
+                  return label + ': $' + Number(valor).toLocaleString('es-AR');
+                }
+              }
+            },
+            legend: { display: false },
+            cutoutPercentage: 70,
+          },
+        });
+        <?php endif; ?>
+      </script>
+      <?php endif; ?>
+
 <?php include_once("footer.php"); ?>

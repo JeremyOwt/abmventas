@@ -1,9 +1,11 @@
 <?php
 
-include_once "config.php";
-include_once "entidades/venta.php";
-include_once "entidades/cliente.php";
-include_once "entidades/producto.php";
+include_once "app/Core/config.php";
+requerirLogin();
+include_once "app/Modelos/venta.php";
+include_once "app/Modelos/cliente.php";
+include_once "app/Modelos/producto.php";
+include_once "app/Modelos/movimientostock.php";
 
 $pg = "Edición de venta";
 
@@ -15,6 +17,8 @@ if($_POST){
         if(isset($_GET["id"]) && $_GET["id"] > 0){
               //Actualizo un cliente existente
               $venta->actualizar();
+              $msg["texto"] = "Venta actualizada correctamente";
+              $msg["codigo"] = "alert-success";
         } else {
             //Es nuevo
             $producto = new Producto();
@@ -25,17 +29,31 @@ if($_POST){
                 $venta->total = $total;
                 $venta->insertar();
 
+                $cantidadAnterior = $producto->cantidad;
                 $producto->cantidad -= $venta->cantidad;
                 $producto->actualizar();
+                MovimientoStock::registrar(
+                    $producto->idproducto,
+                    "salida",
+                    $cantidadAnterior,
+                    $producto->cantidad,
+                    "Venta #" . $venta->idventa,
+                    $_SESSION["idusuario"] ?? null
+                );
+                $msg["texto"] = "Venta registrada correctamente";
+                $msg["codigo"] = "alert-success";
             } else {
-                $msg = "No hay stock suficiente";
+                $msg["texto"] = "No hay stock suficiente";
+                $msg["codigo"] = "alert-danger";
             }
         }
     } else if(isset($_POST["btnBorrar"])){
         $venta->eliminar();
+        setFlash("Venta eliminada correctamente");
         header("Location: venta-listado.php");
+        exit;
     }
-} 
+}
 
 if(isset($_GET["do"]) && $_GET["do"] == "buscarProducto"){
     $aResultado = array();
@@ -69,7 +87,7 @@ include_once("header.php");
           <h1 class="h3 mb-4 text-gray-800">Venta</h1>
             <div class="row">
                 <div class="col-12 mb-3">
-                    <a href="ventas.php" class="btn btn-primary mr-2">Listado</a>
+                    <a href="venta-listado.php" class="btn btn-primary mr-2">Listado</a>
                     <a href="venta-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                     <button type="submit" class="btn btn-success mr-2" id="btnGuardar" name="btnGuardar">Guardar</button>
                     <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar">Borrar</button>
@@ -77,9 +95,9 @@ include_once("header.php");
             </div>
             <div class="row">
                 <div class="col-12 form-group">
-                    <?php if(isset($msg) && $msg != ""): ?>
-                    <div class="alert alert-danger" role="alert">
-                        <?php echo $msg; ?>
+                    <?php if(isset($msg)): ?>
+                    <div class="alert <?php echo $msg["codigo"]; ?>" role="alert">
+                        <?php echo $msg["texto"]; ?>
                     </div>
                 <?php endif; ?>
                     <label for="txtFechaNac" class="d-block">Fecha y hora:</label>

@@ -1,11 +1,12 @@
 
 <?php
 
-include_once "config.php";
-include_once "entidades/cliente.php";
-include_once "entidades/venta.php";
-include_once "entidades/provincia.php";
-include_once "entidades/localidad.php";
+include_once "app/Core/config.php";
+requerirLogin();
+include_once "app/Modelos/cliente.php";
+include_once "app/Modelos/venta.php";
+include_once "app/Modelos/provincia.php";
+include_once "app/Modelos/localidad.php";
 
 $cliente = new Cliente();
 $cliente->cargarFormulario($_REQUEST);
@@ -17,11 +18,12 @@ if ($_POST) {
         if (isset($_GET["id"]) && $_GET["id"] > 0) {
             //Actualizo un cliente existente
             $cliente->actualizar();
+            $msg["texto"] = "Cliente actualizado correctamente";
         } else {
             //Es nuevo
             $cliente->insertar();
+            $msg["texto"] = "Cliente creado correctamente";
         }
-        $msg["texto"] = "Guardado correctamente";
         $msg["codigo"] = "alert-success";
 
     } else if (isset($_POST["btnBorrar"])) {
@@ -32,7 +34,9 @@ if ($_POST) {
             $msg["codigo"] = "alert-danger";
         } else {
             $cliente->eliminar();
+            setFlash("Cliente eliminado correctamente");
             header("Location: cliente-listado.php");
+            exit;
         }
     }
 }
@@ -50,6 +54,12 @@ if (isset($_GET["id"]) && $_GET["id"] > 0) {
 
 $provincia = new Provincia();
 $aProvincias = $provincia->obtenerTodos();
+
+$aLocalidades = array();
+if ($cliente->fk_idprovincia) {
+    $localidadBusqueda = new Localidad();
+    $aLocalidades = $localidadBusqueda->obtenerPorProvincia($cliente->fk_idprovincia) ?? array();
+}
 
 include_once "header.php";
 ?>
@@ -149,7 +159,14 @@ include_once "header.php";
                         <div class="col-6 form-group">
                             <label for="txtTelefono">Localidad:</label>
                             <select class="form-control" name="lstLocalidad" id="lstLocalidad" required>
-                                <option value="" disabled selected>Seleccionar</option>
+                                <option value="" disabled <?php echo !$cliente->fk_idlocalidad ? "selected" : ""; ?>>Seleccionar</option>
+                                <?php foreach ($aLocalidades as $loc): ?>
+                                    <?php if ($cliente->fk_idlocalidad == $loc["idlocalidad"]): ?>
+                                        <option selected value="<?php echo $loc["idlocalidad"]; ?>"><?php echo $loc["nombre"]; ?></option>
+                                    <?php else: ?>
+                                        <option value="<?php echo $loc["idlocalidad"]; ?>"><?php echo $loc["nombre"]; ?></option>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="col-12 form-group">

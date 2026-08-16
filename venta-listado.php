@@ -1,7 +1,8 @@
 <?php
 
-include_once "config.php";
-include_once "entidades/venta.php";
+include_once "app/Core/config.php";
+requerirLogin();
+include_once "app/Modelos/venta.php";
 $pg = "Listado de ventas";
 
 $venta = new Venta();
@@ -36,7 +37,12 @@ include_once("header.php");
                   <td><a href="cliente-formulario.php?id=<?php echo $venta->fk_idcliente; ?>"><?php echo $venta->nombre_cliente; ?></a></td>
                   <td>$ <?php echo number_format($venta->total, 2, ',', '.'); ?></td>
                   <td>
-                      <a href="venta-formulario.php?id=<?php echo $venta->idventa; ?>"><i class="fas fa-search"></i></a>   
+                      <a href="venta-formulario.php?id=<?php echo $venta->idventa; ?>" title="Ver/editar"><i class="fas fa-search"></i></a>
+                      <a href="comprobante-pdf.php?id=<?php echo $venta->idventa; ?>" target="_blank" title="Comprobante PDF" class="ml-2"><i class="fas fa-file-pdf"></i></a>
+                      <a href="mercadopago-pagar.php?idventa=<?php echo $venta->idventa; ?>" title="Cobrar con Mercado Pago" class="ml-2"><i class="fas fa-money-bill-wave"></i></a>
+                      <?php if (esAdministrador()): ?>
+                      <a href="factura-afip.php?idventa=<?php echo $venta->idventa; ?>" title="Factura AFIP" class="ml-2"><i class="fas fa-receipt"></i></a>
+                      <?php endif; ?>
                   </td>
               </tr>
             <?php endforeach; ?>

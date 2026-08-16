@@ -1,7 +1,8 @@
 <?php
 
-include_once "config.php";
-include_once "entidades/usuario.php";
+include_once "app/Core/config.php";
+requerirRol(["administrador"]);
+include_once "app/Modelos/usuario.php";
 $pg = "Listado de usuarios";
 
 $entidadUsuario = new Usuario();
@@ -25,6 +26,7 @@ include_once "header.php";
                 <th>Nombre</th>
                 <th>Apellido</th>
                 <th>Correo</th>
+                <th>Rol</th>
                 <th>Acciones</th>
             </tr>
             <?php foreach ($aUsuarios as $usuario): ?>
@@ -33,6 +35,11 @@ include_once "header.php";
                   <td><?php echo $usuario->nombre; ?></td>
                   <td><?php echo $usuario->apellido; ?></td>
                   <td><?php echo $usuario->correo; ?></td>
+                  <td>
+                      <span class="badge <?php echo $usuario->rol === 'administrador' ? 'badge-primary' : 'badge-secondary'; ?>">
+                          <?php echo $usuario->rol === 'administrador' ? 'Administrador' : 'Vendedor'; ?>
+                      </span>
+                  </td>
                   <td style="width: 110px;">
                       <a href="usuario-formulario.php?id=<?php echo $usuario->idusuario; ?>"><i class="fas fa-search"></i></a>
                   </td>

@@ -1,8 +1,14 @@
 <?php
-include_once "config.php";
+include_once "app/Core/config.php";
+requerirLogin();
+
 if (isset($_POST["btnCerrar"])){
+  if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
+    die("Error de seguridad (CSRF).");
+  }
   session_destroy();
   header("Location: login.php");
+  exit;
 }
 
 ?>
@@ -52,6 +58,7 @@ if (isset($_POST["btnCerrar"])){
 
 <body id="page-top">
 <form action="" method="POST" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(obtenerCsrfToken()); ?>">
 
   <!-- Page Wrapper -->
   <div id="wrapper">
@@ -68,13 +75,13 @@ if (isset($_POST["btnCerrar"])){
         <nav class="navbar navbar-expand navbar-light bg-white topbar mb-4 static-top shadow">
 
           <!-- Sidebar Toggle (Topbar) -->
-          <button id="sidebarToggleTop" class="btn btn-link d-md-none rounded-circle mr-3">
+          <button type="button" id="sidebarToggleTop" class="btn btn-link d-md-none rounded-circle mr-3">
             <i class="fa fa-bars"></i>
           </button>
 
           <!-- Topbar Search -->
           <div class="input-group">
-              <input type="text" class="form-control bg-light border-0 small" placeholder="Search for..." aria-label="Search" aria-describedby="basic-addon2">
+              <input type="text" class="form-control bg-light border-0 small" placeholder="Buscar..." aria-label="Buscar" aria-describedby="basic-addon2">
               <div class="input-group-append">
                 <button class="btn btn-primary" type="button">
                   <i class="fas fa-search fa-sm"></i>
@@ -93,7 +100,7 @@ if (isset($_POST["btnCerrar"])){
             <li class="nav-item dropdown no-arrow">
               <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                 <span class="mr-2 d-none d-lg-inline text-gray-600 small"><?php echo (isset($_SESSION['nombre']) ? $_SESSION['nombre'] : ''); ?></span>
-                <img class="img-profile rounded-circle" src="https://source.unsplash.com/QAB-WJcbgJk/60x60">
+                <img class="img-profile rounded-circle" src="img/profile.svg" alt="Perfil">
               </a>
               <!-- Dropdown - User Information -->
               <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in" aria-labelledby="userDropdown">
@@ -113,3 +120,14 @@ if (isset($_POST["btnCerrar"])){
 
         </nav>
         <!-- End of Topbar -->
+
+        <?php if (isset($_SESSION['flash'])): $flash = $_SESSION['flash']; unset($_SESSION['flash']); ?>
+        <div class="container-fluid pt-4">
+          <div class="alert alert-<?php echo htmlspecialchars($flash['tipo']); ?> alert-dismissible fade show" role="alert">
+            <?php echo htmlspecialchars($flash['texto']); ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+        </div>
+        <?php endif; ?>

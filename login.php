@@ -3,10 +3,8 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
-include_once "entidades/usuario.php";
-include_once "config.php";
-
-$claveEncriptada = password_hash("admin123", PASSWORD_DEFAULT);
+include_once "app/Modelos/usuario.php";
+include_once "app/Core/config.php";
 
 //Es postback?
 if ($_POST) {
@@ -18,6 +16,8 @@ if ($_POST) {
 
   if ($txtUsuario == $entidadUsuario->usuario && password_verify($txtClave, $entidadUsuario->clave)) {
     $_SESSION["nombre"] = $entidadUsuario->nombre . " " . $entidadUsuario->apellido;
+    $_SESSION["rol"] = $entidadUsuario->rol;
+    $_SESSION["idusuario"] = $entidadUsuario->idusuario;
     header("location: index.php");
 
     //Si no es correcto la clave o el usuario mostrar en pantalla "Usuario o clave incorrecto"
@@ -40,7 +40,7 @@ if ($_POST) {
   <meta name="description" content="">
   <meta name="author" content="">
 
-  <title>SB Admin 2 - Login</title>
+  <title>Sistema de Ventas - Iniciar sesión</title>
 
   <!-- Custom fonts for this template-->
   <link href="vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">

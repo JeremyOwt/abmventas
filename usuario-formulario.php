@@ -1,7 +1,8 @@
 <?php
 
-include_once "config.php";
-include_once "entidades/usuario.php";
+include_once "app/Core/config.php";
+requerirRol(["administrador"]);
+include_once "app/Modelos/usuario.php";
 
 $pg = "Edición de usuario";
 
@@ -9,34 +10,37 @@ $usuario = new Usuario();
 $usuario->cargarFormulario($_REQUEST);
 
 if ($_POST) {
+    if (isset($_POST["btnBorrar"]) && intval($_REQUEST["id"] ?? 0) === intval($_SESSION["idusuario"] ?? -1)) {
+        $msg = "No podés eliminar tu propio usuario mientras estás conectado con él.";
+    } else if (isset($_POST["btnGuardar"])) {
+        $usuarioAux = new Usuario();
+        $esNuevo = !(isset($_GET["id"]) && $_GET["id"] > 0);
 
-    $usuarioAux = new Usuario();
-
-    if ($usuarioAux->obtenerPorUsuario($usuario->usuario, $usuario->idusuario));{
-    // YA EXISTE UN NOMBRE CON ESTE USUARIO MOSTRAR MENSAJE
-        $msg = "El usuario ya existe";
-
-    }
-
-    if ($usuarioAux->obtenerPorCorreo($usuario->correo, $usuario->idusuario)) {
-    // YA EXISTE UN NOMBRE CON ESTE CORREO MOSTRAR MENSAJE 
-        $msg = "El correo ya existe";
-    } else {
-    
-    if (isset($_POST["btnGuardar"])) {
-        if (isset($_GET["id"]) && $_GET["id"] > 0) {
-            //Actualizo un usuario existente
-            $usuario->actualizar();
+        if ($usuarioAux->obtenerPorUsuario($usuario->usuario, $usuario->idusuario)) {
+            // YA EXISTE UN USUARIO CON ESTE NOMBRE
+            $msg = "El usuario ya existe";
+        } elseif ($usuarioAux->obtenerPorCorreo($usuario->correo, $usuario->idusuario)) {
+            // YA EXISTE UN USUARIO CON ESTE CORREO
+            $msg = "El correo ya existe";
         } else {
-            //Es nuevo
-            $usuario->insertar();
+            if (!$esNuevo) {
+                //Actualizo un usuario existente
+                $usuario->actualizar();
+                setFlash("Usuario actualizado correctamente");
+            } else {
+                //Es nuevo
+                $usuario->insertar();
+                setFlash("Usuario creado correctamente");
+            }
+            header("Location: usuario-listado.php");
+            exit;
         }
-        header("Location: usuario-listado.php");
     } else if (isset($_POST["btnBorrar"])) {
         $usuario->eliminar();
+        setFlash("Usuario eliminado correctamente");
         header("Location: usuario-listado.php");
+        exit;
     }
-}
 }
 
 if (isset($_GET["id"]) && $_GET["id"] > 0) {
@@ -90,6 +94,13 @@ include_once "header.php";
                     <label for="txtCorreo">Clave:</label>
                     <input type="password" class="form-control" name="txtClave" id="txtClave" value="">
                     <small>Completar únicamente para cambiar la clave</small>
+                </div>
+                <div class="col-6 form-group">
+                    <label for="lstRol">Rol:</label>
+                    <select class="form-control" name="lstRol" id="lstRol" required>
+                        <option value="vendedor" <?php echo $usuario->rol !== "administrador" ? "selected" : ""; ?>>Vendedor</option>
+                        <option value="administrador" <?php echo $usuario->rol === "administrador" ? "selected" : ""; ?>>Administrador</option>
+                    </select>
                 </div>
             </div>
         </div>

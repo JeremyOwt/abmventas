@@ -2,6 +2,11 @@
 require_once __DIR__ . '/config.php'; // Ruta al config base
 require_once __DIR__ . '/config_override.php'; // Ruta al override para producción
 
+// Restaura el comportamiento clásico de mysqli (retornar false en error) en vez
+// de lanzar excepciones, que es el default desde PHP 8.1. Todo el código de las
+// entidades está escrito para chequear el valor de retorno, no para capturar excepciones.
+mysqli_report(MYSQLI_REPORT_OFF);
+
 function obtenerConexion() {
     if (getenv('IS_PRODUCTION')) {
         $host = ConfigOverride::$BBDD_HOST;

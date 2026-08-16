@@ -1,8 +1,10 @@
 <?php
 
-include_once "config.php";
-include_once "entidades/producto.php";
-include_once "entidades/tipoproducto.php";
+include_once "app/Core/config.php";
+requerirLogin();
+include_once "app/Modelos/producto.php";
+include_once "app/Modelos/tipoproducto.php";
+include_once "app/Modelos/movimientostock.php";
 
 $pg = "Edición de producto";
 
@@ -10,16 +12,45 @@ $producto = new Producto();
 $producto->cargarFormulario($_REQUEST);
 
 if ($_POST) {
+    requerirRol(["administrador"]);
+
+    if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
+        die("Error de seguridad (CSRF).");
+    }
+
     if (isset($_POST["btnGuardar"])) {
+        if (intval($_POST["txtCantidad"] ?? 0) < 0) {
+            $msg["texto"] = "La cantidad no puede ser negativa.";
+            $msg["codigo"] = "alert-danger";
+        } elseif (floatval(str_replace(",", ".", $_POST["txtPrecio"] ?? 0)) < 0) {
+            $msg["texto"] = "El precio no puede ser negativo.";
+            $msg["codigo"] = "alert-danger";
+        }
+
         $nombreImagen = "";
         //Almacenamos la imagen en el servidor
         if ($_FILES["imagen"]["error"] === UPLOAD_ERR_OK) {
-            $nombreRandom = date("Ymdhmsi");
             $archivoTmp = $_FILES["imagen"]["tmp_name"];
             $nombreArchivo = $_FILES["imagen"]["name"];
-            $extension = pathinfo($nombreArchivo, PATHINFO_EXTENSION);
-            $nombreImagen = "$nombreRandom.$extension";
-            move_uploaded_file($archivoTmp, "files/$nombreImagen");
+            $extension = strtolower(pathinfo($nombreArchivo, PATHINFO_EXTENSION));
+            $extensionesPermitidas = array("jpg", "jpeg", "png", "gif", "webp");
+            $mimePermitidos = array("image/jpeg", "image/png", "image/gif", "image/webp");
+            $mimeArchivo = mime_content_type($archivoTmp);
+
+            if (!in_array($extension, $extensionesPermitidas) || !in_array($mimeArchivo, $mimePermitidos)) {
+                $msg["texto"] = "La imagen debe ser JPG, PNG, GIF o WEBP.";
+                $msg["codigo"] = "alert-danger";
+            } elseif ($_FILES["imagen"]["size"] > 2 * 1024 * 1024) {
+                $msg["texto"] = "La imagen no puede superar los 2MB.";
+                $msg["codigo"] = "alert-danger";
+            } else {
+                if (!is_dir("storage/uploads")) {
+                    mkdir("storage/uploads", 0755, true);
+                }
+                $nombreRandom = bin2hex(random_bytes(16));
+                $nombreImagen = "$nombreRandom.$extension";
+                move_uploaded_file($archivoTmp, "storage/uploads/$nombreImagen");
+            }
         }
 
         if (isset($_GET["id"]) && $_GET["id"] > 0) {
@@ -29,27 +60,57 @@ if ($_POST) {
             $imagenAnterior = $productoAnt->imagen;
 
             //Si es una actualizacion y se sube una imagen, elimina la anterior
-            if ($_FILES["imagen"]["error"] === UPLOAD_ERR_OK) {
-                if (!$imagenAnterior != "") {
-                    if(file_exists("files/$imagenAnterior"))
-                        unlink("files/$imagenAnterior");
+            if ($_FILES["imagen"]["error"] === UPLOAD_ERR_OK && !isset($msg)) {
+                if ($imagenAnterior != "") {
+                    if(file_exists("storage/uploads/$imagenAnterior"))
+                        unlink("storage/uploads/$imagenAnterior");
                 }
             } else {
                 //Si no viene ninguna imagen, setea como imagen la que habia previamente
                 $nombreImagen = $imagenAnterior;
             }
 
-            $producto->imagen = $nombreImagen;
-            //Actualizo un cliente existente
-            $producto->actualizar();
+            if (!isset($msg)) {
+                $producto->imagen = $nombreImagen;
+                //Actualizo un producto existente
+                $producto->actualizar();
+                if (intval($productoAnt->cantidad) !== intval($producto->cantidad)) {
+                    MovimientoStock::registrar(
+                        $producto->idproducto,
+                        "ajuste",
+                        $productoAnt->cantidad,
+                        $producto->cantidad,
+                        "Ajuste manual desde edición de producto",
+                        $_SESSION["idusuario"] ?? null
+                    );
+                }
+                $msg["texto"] = "Producto actualizado correctamente";
+                $msg["codigo"] = "alert-success";
+            }
         } else {
             //Es nuevo
-            $producto->imagen = $nombreImagen;
-            $producto->insertar();
+            if (!isset($msg)) {
+                $producto->imagen = $nombreImagen;
+                $producto->insertar();
+                if (intval($producto->cantidad) > 0) {
+                    MovimientoStock::registrar(
+                        $producto->idproducto,
+                        "entrada",
+                        0,
+                        $producto->cantidad,
+                        "Alta de producto",
+                        $_SESSION["idusuario"] ?? null
+                    );
+                }
+                $msg["texto"] = "Producto creado correctamente";
+                $msg["codigo"] = "alert-success";
+            }
         }
     } else if (isset($_POST["btnBorrar"])) {
         $producto->eliminar();
+        setFlash("Producto eliminado correctamente");
         header("Location: producto-listado.php");
+        exit;
     }
 }
 if (isset($_GET["id"]) && $_GET["id"] > 0) {
@@ -67,12 +128,23 @@ include_once "header.php";
 
           <!-- Page Heading -->
           <h1 class="h3 mb-4 text-gray-800">Productos</h1>
+          <?php if (isset($msg)): ?>
+            <div class="row">
+                <div class="col-12">
+                    <div class="alert <?php echo $msg["codigo"]; ?>" role="alert">
+                        <?php echo $msg["texto"]; ?>
+                    </div>
+                </div>
+            </div>
+          <?php endif; ?>
            <div class="row">
                 <div class="col-12 mb-3">
-                    <a href="entidades/producto.php" class="btn btn-primary mr-2">Listado</a>
+                    <a href="producto-listado.php" class="btn btn-primary mr-2">Listado</a>
+                    <?php if (esAdministrador()): ?>
                     <a href="producto-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                     <button type="submit" class="btn btn-success mr-2" id="btnGuardar" name="btnGuardar">Guardar</button>
                     <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar">Borrar</button>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="row">
@@ -96,20 +168,43 @@ include_once "header.php";
 
                 <div class="col-6 form-group">
                     <label for="txtCantidad">Cantidad:</label>
-                    <input type="number" required="" class="form-control" name="txtCantidad" id="txtCantidad" value="<?php echo $producto->cantidad; ?>">
+                    <input type="number" required="" min="0" step="1" class="form-control" name="txtCantidad" id="txtCantidad" value="<?php echo $producto->cantidad; ?>">
+                </div>
+                <div class="col-6 form-group">
+                    <label for="txtStockMinimo">Stock mínimo (alerta):</label>
+                    <input type="number" min="0" step="1" class="form-control" name="txtStockMinimo" id="txtStockMinimo" value="<?php echo $producto->stock_minimo; ?>">
+                    <small class="text-muted">Dejar en 0 para no recibir alerta de stock bajo.</small>
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtPrecio">Precio:</label>
-                    <input type="text" class="form-control" name="txtPrecio" id="txtPrecio" value="<?php echo $producto->precio; ?>">
+                    <input type="number" min="0" step="0.01" class="form-control" name="txtPrecio" id="txtPrecio" value="<?php echo $producto->precio; ?>">
                 </div>
+                <?php if (esAdministrador()): ?>
+                <div class="col-6 form-group">
+                    <label for="txtCosto">Costo:</label>
+                    <input type="number" min="0" step="0.01" class="form-control" name="txtCosto" id="txtCosto" value="<?php echo $producto->costo; ?>">
+                </div>
+                <div class="col-6 form-group">
+                    <label>Margen de ganancia:</label>
+                    <div class="form-control-plaintext font-weight-bold <?php echo $producto->margen() >= 0 ? 'text-success' : 'text-danger'; ?>">
+                        <?php echo number_format($producto->margen(), 1, ",", "."); ?>%
+                    </div>
+                </div>
+                <?php endif; ?>
                 <div class="col-12 form-group">
                     <label for="txtCorreo">Descripción:</label>
                     <textarea type="text" name="txtDescripcion" id="txtDescripcion"><?php echo $producto->descripcion; ?></textarea>
                 </div>
                 <div class="col-6 form-group">
                     <label for="fileImagen">Imagen:</label>
-                    <input type="file" class="form-control-file" name="imagen" id="imagen">
-                    <img src="files/<?php echo $producto->imagen; ?>" class="img-thumbnail">
+                    <input type="file" class="form-control-file" name="imagen" id="imagen" accept="image/*" onchange="previsualizarImagen(event)">
+                    <div id="contenedorImagenActual" style="max-width: 150px;">
+                        <?php if ($producto->imagen != "" && file_exists("storage/uploads/" . $producto->imagen)): ?>
+                            <img src="storage/uploads/<?php echo $producto->imagen; ?>" class="img-thumbnail">
+                        <?php else: ?>
+                            <div class="text-muted border rounded p-3">Sin imagen cargada</div>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
 
@@ -124,5 +219,18 @@ include_once "header.php";
             .catch( error => {
             console.error( error );
             } );
+
+        function previsualizarImagen(event) {
+            var archivo = event.target.files[0];
+            var contenedor = document.getElementById('contenedorImagenActual');
+            if (!archivo) {
+                return;
+            }
+            var lector = new FileReader();
+            lector.onload = function (e) {
+                contenedor.innerHTML = '<img src="' + e.target.result + '" class="img-thumbnail">';
+            };
+            lector.readAsDataURL(archivo);
+        }
         </script>
 <?php include_once "footer.php";?>
