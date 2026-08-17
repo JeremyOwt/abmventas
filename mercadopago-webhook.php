@@ -31,7 +31,10 @@ if ($tipo !== "payment" || !$idRecurso) {
 try {
     $datosPago = MercadoPagoService::obtenerPago($idRecurso);
 
-    $preferenceId = $datosPago["order"]["id"] ?? null;
+    // external_reference es el idventa que mandamos al crear la preferencia (ver
+    // MercadoPagoService::crearPreferencia). No usar datosPago["order"]["id"]: ese es el id del
+    // merchant_order, no el de nuestra preferencia, y nunca va a matchear con lo que guardamos.
+    $idVenta = intval($datosPago["external_reference"] ?? 0);
     $estadoMp = $datosPago["status"] ?? "pendiente"; // approved | rejected | pending | cancelled ...
     $mapaEstados = [
         "approved" => "aprobado",
@@ -43,8 +46,8 @@ try {
     $estado = $mapaEstados[$estadoMp] ?? "pendiente";
 
     $pago = new PagoMercadoPago();
-    if ($preferenceId) {
-        $pago->actualizarEstadoPorPreferencia($preferenceId, $estado, $idRecurso);
+    if ($idVenta > 0) {
+        $pago->actualizarEstadoPorVenta($idVenta, $estado, $idRecurso);
     }
 
     http_response_code(200);

@@ -67,12 +67,13 @@ class PagoMercadoPago {
         $mysqli->close();
     }
 
-    public function actualizarEstadoPorPreferencia($preferenceId, $estado, $mpPaymentId = null) {
+    public function actualizarEstadoPorVenta($idVenta, $estado, $mpPaymentId = null) {
         $mysqli = obtenerConexion();
+        $idVenta = intval($idVenta);
         $stmt = $mysqli->prepare(
-            "UPDATE pagos_mercadopago SET estado = ?, mp_payment_id = ?, fecha_actualizacion = NOW() WHERE preference_id = ?"
+            "UPDATE pagos_mercadopago SET estado = ?, mp_payment_id = ?, fecha_actualizacion = NOW() WHERE fk_idventa = ?"
         );
-        $stmt->bind_param("sss", $estado, $mpPaymentId, $preferenceId);
+        $stmt->bind_param("ssi", $estado, $mpPaymentId, $idVenta);
         if (!$stmt->execute()) {
             printf("Error en query: %s\n", $stmt->error);
         }
