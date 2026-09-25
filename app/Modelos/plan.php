@@ -2,9 +2,28 @@
 require_once __DIR__ . '/../Core/conexion.php';
 
 // Límites del plan de la empresa actual. Un límite NULL significa "sin tope" (plan Premium).
-// No hay cobro automático todavía: cambiar de plan es una acción manual de un administrador
+// No hay cobro automático todavía: el plan lo cambia a mano el dueño de la plataforma
 // (ver empresa-plan.php), no un checkout de verdad.
 class Plan {
+
+    // Llamar ANTES de chequear un límite y crear el registro (producto, usuario, venta). Toma un
+    // candado de MySQL por empresa, así el "¿llegó al límite?" + el alta de dos requests
+    // simultáneos de la misma empresa pasan de a uno (si no, los dos veían "queda 1 lugar" y el
+    // plan se pasaba). El candado vive en la conexión compartida del request y MySQL lo libera
+    // solo al cerrarse, así que no hace falta soltarlo a mano. Espera hasta 10 segundos.
+    public static function bloquearLimites() {
+        $mysqli = obtenerConexion();
+        $nombre = "limites_plan_empresa_" . intval(empresaActual());
+        $stmt = $mysqli->prepare("SELECT GET_LOCK(?, 10)");
+        $stmt->bind_param("s", $nombre);
+        $stmt->execute();
+        $obtenido = intval($stmt->get_result()->fetch_row()[0] ?? 0) === 1;
+        $stmt->close();
+        if (!$obtenido) {
+            error_log("No se pudo tomar el candado de límites del plan ($nombre).");
+        }
+        return $obtenido;
+    }
 
     // Datos del plan vigente de la empresa actual, o null si por algún motivo no tiene
     // suscripción (no debería pasar para una empresa dada de alta por registrar.php).

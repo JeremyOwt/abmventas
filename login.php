@@ -52,6 +52,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       $_SESSION["rol"] = $entidadUsuario->rol;
       $_SESSION["idusuario"] = $entidadUsuario->idusuario;
       $_SESSION["idempresa"] = $entidadUsuario->fk_idempresa;
+      $_SESSION["ultima_actividad"] = time();
       unset($_SESSION["csrf_token"]);
       header("Location: index.php");
       exit;
@@ -132,6 +133,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                   </div>
                   <form action="" method="POST" class="user">
                     <input type="hidden" name="csrf_token" value="<?php echo e(obtenerCsrfToken()); ?>">
+                    <?php if (isset($_GET["expirada"])): ?>
+                      <div class="alert alert-warning" role="alert">
+                        Tu sesión se cerró por inactividad. Volvé a iniciar sesión.
+                      </div>
+                    <?php endif; ?>
                     <?php if (isset($_GET["creada"])): ?>
                       <div class="alert alert-success" role="alert">
                         Tu negocio se creó correctamente. Iniciá sesión para empezar.

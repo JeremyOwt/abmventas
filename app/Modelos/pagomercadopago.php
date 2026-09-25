@@ -3,6 +3,7 @@ require_once __DIR__ . '/../Core/conexion.php';
 
 class PagoMercadoPago {
     private $idpago;
+    private $fk_idempresa;
     private $fk_idventa;
     private $preference_id;
     private $mp_payment_id;

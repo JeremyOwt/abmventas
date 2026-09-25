@@ -20,6 +20,9 @@ if($_POST){
     }
 
     if(isset($_POST["btnGuardar"])){
+        if (!(isset($_GET["id"]) && $_GET["id"] > 0)) {
+            Plan::bloquearLimites(); // conteo de ventas del mes + alta de a uno por empresa
+        }
         if(!$venta->fecha){
             $msg["texto"] = "Elegí una fecha y hora válidas para la venta.";
             $msg["codigo"] = "alert-danger";

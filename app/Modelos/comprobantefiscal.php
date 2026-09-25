@@ -3,6 +3,7 @@ require_once __DIR__ . '/../Core/conexion.php';
 
 class ComprobanteFiscal {
     private $idcomprobante;
+    private $fk_idempresa;
     private $fk_idventa;
     private $tipo;
     private $punto_venta;

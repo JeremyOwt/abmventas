@@ -23,6 +23,18 @@ ini_set('log_errors', '1');
 
 date_default_timezone_set('America/Argentina/Buenos_Aires');
 
+// Encabezados de seguridad para todas las respuestas:
+// - frame-ancestors / X-Frame-Options: ninguna otra web puede mostrar el panel dentro de un
+//   iframe (clickjacking: engañar al admin para que haga clic en botones invisibles).
+// - nosniff: el navegador no "adivina" tipos de archivo (ej. ejecutar como script algo que no lo es).
+// - Referrer-Policy: no filtrar URLs internas (con ids) a sitios externos.
+if (!headers_sent()) {
+    header("X-Frame-Options: SAMEORIGIN");
+    header("Content-Security-Policy: frame-ancestors 'self'");
+    header("X-Content-Type-Options: nosniff");
+    header("Referrer-Policy: strict-origin-when-cross-origin");
+}
+
 // Cookie de sesión: inaccesible desde JS, no se manda en requests cross-site de terceros, y solo
 // por HTTPS cuando el sitio se sirve por HTTPS. Los endpoints server-to-server (webhooks) definen
 // SIN_SESION antes de incluir este archivo: no mandan cookie, así que cada llamada crearía un
@@ -90,6 +102,11 @@ if (!function_exists('e')) {
 
 // Regla única de contraseñas (alta pública en registrar.php y alta/edición en
 // usuario-formulario.php). Devuelve el mensaje de error, o null si la clave es válida.
+// Segundos sin actividad después de los cuales la sesión se cierra sola (2 horas).
+if (!defined('SESION_INACTIVIDAD_MAX')) {
+    define('SESION_INACTIVIDAD_MAX', 2 * 60 * 60);
+}
+
 if (!defined('CLAVE_LONGITUD_MINIMA')) {
     define('CLAVE_LONGITUD_MINIMA', 8);
 }
@@ -127,6 +144,15 @@ if (!function_exists('requerirLogin')) {
             header("Location: login.php");
             exit;
         }
+
+        // Cierre por inactividad: una PC que quedó abierta no puede seguir logueada indefinidamente.
+        if (isset($_SESSION["ultima_actividad"]) && time() - $_SESSION["ultima_actividad"] > SESION_INACTIVIDAD_MAX) {
+            $_SESSION = [];
+            session_destroy();
+            header("Location: login.php?expirada=1");
+            exit;
+        }
+        $_SESSION["ultima_actividad"] = time();
 
         // La sesión solo guarda datos copiados al momento del login. Si después el usuario fue
         // borrado, cambiado de rol, o su empresa ya no existe, la sesión no se entera sola: un

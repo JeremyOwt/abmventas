@@ -20,6 +20,9 @@ if ($_POST) {
     } else if (isset($_POST["btnGuardar"])) {
         $usuarioAux = new Usuario();
         $esNuevo = !(isset($_GET["id"]) && $_GET["id"] > 0);
+        if ($esNuevo) {
+            Plan::bloquearLimites(); // conteo + alta de a uno por empresa (ver Plan::bloquearLimites)
+        }
         $limiteUsuarios = Plan::estadoUsuarios();
         // Al editar, clave vacía = no cambiarla. Al crear es obligatoria (antes se guardaba vacía
         // y el usuario nunca podía entrar).

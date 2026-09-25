@@ -21,6 +21,9 @@ if ($_POST) {
 
     if (isset($_POST["btnGuardar"])) {
         $esNuevoProducto = !(isset($_GET["id"]) && $_GET["id"] > 0);
+        if ($esNuevoProducto) {
+            Plan::bloquearLimites(); // conteo + alta de a uno por empresa (ver Plan::bloquearLimites)
+        }
         $limiteProductos = Plan::estadoProductos();
 
         if (intval($_POST["txtCantidad"] ?? 0) < 0) {
