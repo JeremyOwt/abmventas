@@ -24,10 +24,11 @@ class TipoProducto {
 
     public function insertar(){
         $mysqli = obtenerConexion();
-        $stmt = $mysqli->prepare("INSERT INTO tipo_productos (nombre) VALUES (?)");
-        $stmt->bind_param("s", $this->nombre);
+        $fkIdEmpresa = empresaActual();
+        $stmt = $mysqli->prepare("INSERT INTO tipo_productos (fk_idempresa, nombre) VALUES (?, ?)");
+        $stmt->bind_param("is", $fkIdEmpresa, $this->nombre);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $this->idtipoproducto = $mysqli->insert_id;
         $stmt->close();
@@ -37,10 +38,11 @@ class TipoProducto {
     public function actualizar(){
         $mysqli = obtenerConexion();
         $idtipoproducto = intval($this->idtipoproducto);
-        $stmt = $mysqli->prepare("UPDATE tipo_productos SET nombre = ? WHERE idtipoproducto = ?");
-        $stmt->bind_param("si", $this->nombre, $idtipoproducto);
+        $fkIdEmpresa = empresaActual();
+        $stmt = $mysqli->prepare("UPDATE tipo_productos SET nombre = ? WHERE idtipoproducto = ? AND fk_idempresa = ?");
+        $stmt->bind_param("sii", $this->nombre, $idtipoproducto, $fkIdEmpresa);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $stmt->close();
         $mysqli->close();
@@ -49,10 +51,11 @@ class TipoProducto {
     public function eliminar(){
         $mysqli = obtenerConexion();
         $idtipoproducto = intval($this->idtipoproducto);
-        $stmt = $mysqli->prepare("DELETE FROM tipo_productos WHERE idtipoproducto = ?");
-        $stmt->bind_param("i", $idtipoproducto);
+        $fkIdEmpresa = empresaActual();
+        $stmt = $mysqli->prepare("DELETE FROM tipo_productos WHERE idtipoproducto = ? AND fk_idempresa = ?");
+        $stmt->bind_param("ii", $idtipoproducto, $fkIdEmpresa);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $stmt->close();
         $mysqli->close();
@@ -61,8 +64,9 @@ class TipoProducto {
     public function obtenerPorId(){
         $mysqli = obtenerConexion();
         $idtipoproducto = intval($this->idtipoproducto);
-        $stmt = $mysqli->prepare("SELECT idtipoproducto, nombre FROM tipo_productos WHERE idtipoproducto = ?");
-        $stmt->bind_param("i", $idtipoproducto);
+        $fkIdEmpresa = empresaActual();
+        $stmt = $mysqli->prepare("SELECT idtipoproducto, nombre FROM tipo_productos WHERE idtipoproducto = ? AND fk_idempresa = ?");
+        $stmt->bind_param("ii", $idtipoproducto, $fkIdEmpresa);
         $stmt->execute();
         $resultado = $stmt->get_result();
 
@@ -76,23 +80,25 @@ class TipoProducto {
 
     public function obtenerTodos(){
         $mysqli = obtenerConexion();
-        $sql = "SELECT
+        $fkIdEmpresa = empresaActual();
+        $stmt = $mysqli->prepare(
+            "SELECT
                     idtipoproducto,
                     nombre
-                FROM tipo_productos";
-        if (!$resultado = $mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
-        }
+                FROM tipo_productos WHERE fk_idempresa = ?"
+        );
+        $stmt->bind_param("i", $fkIdEmpresa);
+        $stmt->execute();
+        $resultado = $stmt->get_result();
 
         $aResultado = array();
-        if($resultado){
-            while($fila = $resultado->fetch_assoc()){
-                $entidadAux = new TipoProducto();
-                $entidadAux->idtipoproducto = $fila["idtipoproducto"];
-                $entidadAux->nombre = $fila["nombre"];
-                $aResultado[] = $entidadAux;
-            }
+        while($fila = $resultado->fetch_assoc()){
+            $entidadAux = new TipoProducto();
+            $entidadAux->idtipoproducto = $fila["idtipoproducto"];
+            $entidadAux->nombre = $fila["nombre"];
+            $aResultado[] = $entidadAux;
         }
+        $stmt->close();
         $mysqli->close();
         return $aResultado;
     }

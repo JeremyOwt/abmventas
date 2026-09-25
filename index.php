@@ -3,6 +3,7 @@ include_once "app/Core/config.php";
 requerirLogin();
 include_once "app/Modelos/venta.php";
 include_once "app/Modelos/producto.php";
+include_once "app/Modelos/plan.php";
 
 function calcularVariacion($actual, $anterior) {
     if ($anterior > 0) {
@@ -20,20 +21,36 @@ if (esAdministrador()) {
     $anioDelMesAnterior = $mesActual == 1 ? $anioActual - 1 : $anioActual;
 
     $facturacionMensual = $venta->obtenerFacturacionMensual($mesActual, $anioActual);
-    $facturacionMesAnterior = $venta->obtenerFacturacionMensual($mesAnterior, $anioDelMesAnterior);
-
     $facturacionAnual = $venta->obtenerFacturacionAnual($anioActual);
-    $facturacionAnioAnterior = $venta->obtenerFacturacionAnual($anioActual - 1);
+
+    // Las variaciones comparan contra el MISMO tramo del período anterior (1 al día de hoy), no
+    // contra el período anterior completo: el mes/año en curso está incompleto, y comparar 25 días
+    // contra un mes entero daba caída casi siempre hacia fin de mes aunque el negocio creciera.
+    $diaActual = intval(date("j"));
+    $diaTopeMesAnterior = min($diaActual, intval(date("t", mktime(0, 0, 0, $mesAnterior, 1, $anioDelMesAnterior))));
+    $facturacionMesAnterior = $venta->obtenerFacturacionPorPeriodo(
+        sprintf("%04d-%02d-01", $anioDelMesAnterior, $mesAnterior),
+        sprintf("%04d-%02d-%02d", $anioDelMesAnterior, $mesAnterior, $diaTopeMesAnterior)
+    );
+
+    $diaTopeAnioAnterior = min($diaActual, intval(date("t", mktime(0, 0, 0, $mesActual, 1, $anioActual - 1)))); // 29-feb
+    $facturacionAnioAnterior = $venta->obtenerFacturacionPorPeriodo(
+        sprintf("%04d-01-01", $anioActual - 1),
+        sprintf("%04d-%02d-%02d", $anioActual - 1, $mesActual, $diaTopeAnioAnterior)
+    );
 
     $gananciaMensual = $venta->obtenerGananciaMensual($mesActual, $anioActual);
+    $gananciaRealMensual = $venta->obtenerGananciaRealMensual($mesActual, $anioActual);
 
     $variacionMensual = calcularVariacion($facturacionMensual, $facturacionMesAnterior);
     $variacionAnual = calcularVariacion($facturacionAnual, $facturacionAnioAnterior);
 
     $nombresMeses = array(1 => "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic");
     $facturacionPorMes = $venta->obtenerFacturacionPorMes($anioActual);
-    $etiquetasMeses = array_values($nombresMeses);
-    $datosPorMes = array_values($facturacionPorMes);
+    // Solo hasta el mes actual: los meses futuros no tienen ventas todavía, y graficarlos en $0
+    // hacía que la curva se desplomara a cero como si el negocio se hubiera caído.
+    $etiquetasMeses = array_values(array_slice($nombresMeses, 0, $mesActual));
+    $datosPorMes = array_values(array_slice($facturacionPorMes, 0, $mesActual));
 
     $topProductos = $venta->obtenerFacturacionPorProducto($anioActual, 5);
     $etiquetasProductos = array_column($topProductos, "producto");
@@ -42,6 +59,11 @@ if (esAdministrador()) {
 
     $productoParaStock = new Producto();
     $productosStockBajo = $productoParaStock->obtenerConStockBajo();
+
+    $planActual = Plan::obtenerActual();
+    $usoVentas = Plan::estadoVentasMes();
+    $usoProductos = Plan::estadoProductos();
+    $usoUsuarios = Plan::estadoUsuarios();
 }
 
 $pg = "Inicio";
@@ -76,14 +98,39 @@ include_once("header.php");
             </div>
           </div>
           <?php else: ?>
+          <?php if ($planActual): ?>
+          <div class="row">
+            <div class="col-12">
+              <div class="card shadow mb-4">
+                <div class="card-body py-2">
+                  <div class="d-flex align-items-center justify-content-between flex-wrap">
+                    <div>
+                      <span class="text-xs font-weight-bold text-primary text-uppercase">Plan <?php echo htmlspecialchars($planActual["nombre"]); ?></span>
+                      <span class="ml-3 <?php echo e($usoVentas["alcanzado"] ? "text-danger font-weight-bold" : "text-gray-600"); ?>">
+                        Ventas este mes: <?php echo e($usoVentas["usado"] ?? "—"); ?><?php echo e($usoVentas["limite"] !== null ? " / " . $usoVentas["limite"] : " (sin límite)"); ?>
+                      </span>
+                      <span class="ml-3 <?php echo e($usoProductos["alcanzado"] ? "text-danger font-weight-bold" : "text-gray-600"); ?>">
+                        Productos: <?php echo e($usoProductos["usado"] ?? "—"); ?><?php echo e($usoProductos["limite"] !== null ? " / " . $usoProductos["limite"] : " (sin límite)"); ?>
+                      </span>
+                      <span class="ml-3 <?php echo e($usoUsuarios["alcanzado"] ? "text-danger font-weight-bold" : "text-gray-600"); ?>">
+                        Usuarios: <?php echo e($usoUsuarios["usado"] ?? "—"); ?><?php echo e($usoUsuarios["limite"] !== null ? " / " . $usoUsuarios["limite"] : " (sin límite)"); ?>
+                      </span>
+                    </div>
+                    <a href="empresa-plan.php" class="btn btn-sm btn-outline-primary">Ver planes</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <?php endif; ?>
           <?php if (count($productosStockBajo) > 0): ?>
           <div class="row">
             <div class="col-12">
               <div class="alert alert-warning" role="alert">
                 <i class="fas fa-exclamation-triangle"></i>
-                <strong><?php echo count($productosStockBajo); ?> producto<?php echo count($productosStockBajo) > 1 ? "s" : ""; ?> con stock bajo:</strong>
+                <strong><?php echo e(count($productosStockBajo)); ?> producto<?php echo e(count($productosStockBajo) > 1 ? "s" : ""); ?> con stock bajo:</strong>
                 <?php foreach ($productosStockBajo as $indice => $p): ?>
-                    <?php echo htmlspecialchars($p["nombre"]); ?> (<?php echo $p["cantidad"]; ?>/<?php echo $p["stock_minimo"]; ?>)<?php echo $indice < count($productosStockBajo) - 1 ? ", " : ""; ?>
+                    <?php echo htmlspecialchars($p["nombre"]); ?> (<?php echo e($p["cantidad"]); ?>/<?php echo e($p["stock_minimo"]); ?>)<?php echo e($indice < count($productosStockBajo) - 1 ? ", " : ""); ?>
                 <?php endforeach; ?>
                 <a href="producto-listado.php" class="alert-link ml-2">Ver listado</a>
               </div>
@@ -101,11 +148,11 @@ include_once("header.php");
                     <div class="col mr-2">
                       <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Facturación (mensual)</div>
                       <div class="h5 mb-0 font-weight-bold text-gray-800">
-                        $ <?php echo number_format($facturacionMensual, 2, ",", "."); ?>
+                        $ <?php echo e(number_format($facturacionMensual, 2, ",", ".")); ?>
                       </div>
-                      <div class="small mt-1 <?php echo $variacionMensual >= 0 ? "text-success" : "text-danger"; ?>">
-                        <i class="fas <?php echo $variacionMensual >= 0 ? "fa-arrow-up" : "fa-arrow-down"; ?>"></i>
-                        <?php echo number_format(abs($variacionMensual), 1, ",", "."); ?>% vs. mes anterior
+                      <div class="small mt-1 <?php echo e($variacionMensual >= 0 ? "text-success" : "text-danger"); ?>">
+                        <i class="fas <?php echo e($variacionMensual >= 0 ? "fa-arrow-up" : "fa-arrow-down"); ?>"></i>
+                        <?php echo e(number_format(abs($variacionMensual), 1, ",", ".")); ?>% vs. mismos días del mes anterior
                       </div>
                     </div>
                     <div class="col-auto">
@@ -124,11 +171,11 @@ include_once("header.php");
                     <div class="col mr-2">
                       <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Facturación (anual)</div>
                       <div class="h5 mb-0 font-weight-bold text-gray-800">
-                        $ <?php echo number_format($facturacionAnual, 2, ",", "."); ?>
+                        $ <?php echo e(number_format($facturacionAnual, 2, ",", ".")); ?>
                       </div>
-                      <div class="small mt-1 <?php echo $variacionAnual >= 0 ? "text-success" : "text-danger"; ?>">
-                        <i class="fas <?php echo $variacionAnual >= 0 ? "fa-arrow-up" : "fa-arrow-down"; ?>"></i>
-                        <?php echo number_format(abs($variacionAnual), 1, ",", "."); ?>% vs. año anterior
+                      <div class="small mt-1 <?php echo e($variacionAnual >= 0 ? "text-success" : "text-danger"); ?>">
+                        <i class="fas <?php echo e($variacionAnual >= 0 ? "fa-arrow-up" : "fa-arrow-down"); ?>"></i>
+                        <?php echo e(number_format(abs($variacionAnual), 1, ",", ".")); ?>% vs. mismo período del año anterior
                       </div>
                     </div>
                     <div class="col-auto">
@@ -139,22 +186,44 @@ include_once("header.php");
               </div>
             </div>
 
-            <!-- Ganancia mensual -->
+            <!-- Ganancia mensual (margen bruto) -->
             <div class="col-xl-3 col-md-6 mb-4">
               <div class="card border-left-info shadow h-100 py-2">
                 <div class="card-body">
                   <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
-                      <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Ganancia (mensual)</div>
+                      <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Margen bruto (mensual)</div>
                       <div class="h5 mb-0 font-weight-bold text-gray-800">
-                        $ <?php echo number_format($gananciaMensual, 2, ",", "."); ?>
+                        $ <?php echo e(number_format($gananciaMensual, 2, ",", ".")); ?>
                       </div>
                       <div class="small mt-1 text-muted">
-                        según costo actual de cada producto
+                        precio - costo, sin descontar comisión/envío/impuestos
                       </div>
                     </div>
                     <div class="col-auto">
                       <i class="fas fa-chart-line fa-2x text-gray-300"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Ganancia real -->
+            <div class="col-xl-3 col-md-6 mb-4">
+              <div class="card border-left-<?php echo e($gananciaRealMensual >= 0 ? "success" : "danger"); ?> shadow h-100 py-2">
+                <div class="card-body">
+                  <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                      <div class="text-xs font-weight-bold <?php echo e($gananciaRealMensual >= 0 ? "text-success" : "text-danger"); ?> text-uppercase mb-1">Ganancia real (mensual)</div>
+                      <div class="h5 mb-0 font-weight-bold text-gray-800">
+                        $ <?php echo e(number_format($gananciaRealMensual, 2, ",", ".")); ?>
+                      </div>
+                      <div class="small mt-1 text-muted">
+                        <a href="rentabilidad.php">ver desglose por venta</a>
+                      </div>
+                    </div>
+                    <div class="col-auto">
+                      <i class="fas fa-hand-holding-usd fa-2x text-gray-300"></i>
                     </div>
                   </div>
                 </div>
@@ -171,7 +240,7 @@ include_once("header.php");
             <div class="col-xl-8 col-lg-7">
               <div class="card shadow mb-4">
                 <div class="card-header py-3">
-                  <h6 class="m-0 font-weight-bold text-primary">Facturación mensual (<?php echo $anioActual; ?>)</h6>
+                  <h6 class="m-0 font-weight-bold text-primary">Facturación mensual (<?php echo e($anioActual); ?>)</h6>
                 </div>
                 <!-- Card Body -->
                 <div class="card-body">
@@ -205,7 +274,7 @@ include_once("header.php");
                   <div class="mt-4 text-center small">
                     <?php foreach ($topProductos as $indice => $prod): ?>
                       <span class="mr-2">
-                        <i class="fas fa-circle" style="color: <?php echo $coloresProductos[$indice % count($coloresProductos)]; ?>"></i>
+                        <i class="fas fa-circle" style="color: <?php echo e($coloresProductos[$indice % count($coloresProductos)]); ?>"></i>
                         <?php echo htmlspecialchars($prod["producto"]); ?>
                       </span>
                     <?php endforeach; ?>

@@ -10,6 +10,10 @@ $tipoProducto->cargarFormulario($_REQUEST);
 
 if($_POST){
     requerirRol(["administrador"]);
+
+    if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
+        die("Error de seguridad (CSRF).");
+    }
     //CREO LOS DATOS
     if(isset($_POST["btnGuardar"])){
         if (isset($_GET["id"]) && $_GET["id"] > 0){
@@ -59,7 +63,7 @@ include_once("header.php");
             <div class="row">
                 <div class="col-12 form-group">
                     <label for="txtNombre">Nombre:</label>
-                    <input type="text" required="" class="form-control" name="txtNombre" id="txtNombre" value="<?php echo $tipoProducto->nombre?>">
+                    <input type="text" required="" class="form-control" name="txtNombre" id="txtNombre" value="<?php echo e($tipoProducto->nombre); ?>">
                 </div>
             </div>
         </div>

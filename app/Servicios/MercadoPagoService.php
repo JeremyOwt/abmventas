@@ -9,22 +9,23 @@ class MercadoPagoApiException extends Exception {}
 // pero la API de Checkout Pro es JSON plano y no lo requiere). Se puede migrar al SDK más
 // adelante sin cambiar la forma de uso de este servicio.
 //
-// Hasta que Config::MP_ACCESS_TOKEN tenga una credencial real (de prueba o de producción),
-// crearPreferencia() lanza MercadoPagoNoConfiguradoException sin intentar ninguna llamada de red.
+// El access token es siempre un parámetro explícito, nunca una constante global: cada empresa
+// tiene su propia cuenta de Mercado Pago (ver IntegracionEmpresa). Esto también es lo que hace
+// posible que mercadopago-webhook.php funcione sin sesión — recibe el token de la empresa dueña
+// de la venta, resuelto por idventa, no por empresaActual().
 class MercadoPagoService {
 
     const API_BASE = "https://api.mercadopago.com";
 
-    public static function estaConfigurado() {
-        return Config::MP_ACCESS_TOKEN !== "";
+    public static function estaConfigurado($accessToken) {
+        return $accessToken !== null && $accessToken !== "";
     }
 
-    private static function verificarConfiguracion() {
-        if (!self::estaConfigurado()) {
+    private static function verificarConfiguracion($accessToken) {
+        if (!self::estaConfigurado($accessToken)) {
             throw new MercadoPagoNoConfiguradoException(
-                "Mercado Pago no está configurado todavía. Falta completar MP_ACCESS_TOKEN en " .
-                "app/Core/config.php con el access token de la cuenta de Mercado Pago del negocio " .
-                "(Panel de desarrolladores > Tus integraciones > Credenciales)."
+                "Mercado Pago no está configurado todavía para esta empresa. Completá el access token " .
+                "en Integraciones (Panel de desarrolladores de Mercado Pago > Tus integraciones > Credenciales)."
             );
         }
     }
@@ -35,25 +36,35 @@ class MercadoPagoService {
      * redirige al cliente para pagar. La confirmación real del pago llega después, de forma
      * asíncrona, al webhook (ver mercadopago-webhook.php), nunca en esta misma llamada.
      *
-     * $datosVenta esperado: ['idventa' => int, 'titulo' => string, 'cantidad' => int, 'precio_unitario' => float]
+     * $datosVenta esperado: ['idventa' => int, 'idempresa' => int, 'items' => [['titulo' => string, 'cantidad' => int, 'precio_unitario' => float], ...]]
+     * Una venta puede tener varios productos (carrito) — cada uno se manda como un ítem separado
+     * de la preferencia, Checkout Pro ya soporta esto de forma nativa.
      */
-    public static function crearPreferencia(array $datosVenta) {
-        self::verificarConfiguracion();
+    public static function crearPreferencia($accessToken, array $datosVenta) {
+        self::verificarConfiguracion($accessToken);
+
+        $items = [];
+        foreach ($datosVenta["items"] as $item) {
+            $items[] = [
+                "title" => $item["titulo"],
+                "quantity" => intval($item["cantidad"]),
+                "unit_price" => floatval($item["precio_unitario"]),
+                "currency_id" => "ARS",
+            ];
+        }
 
         $payload = [
-            "items" => [[
-                "title" => $datosVenta["titulo"],
-                "quantity" => intval($datosVenta["cantidad"]),
-                "unit_price" => floatval($datosVenta["precio_unitario"]),
-                "currency_id" => "ARS",
-            ]],
+            "items" => $items,
             "external_reference" => (string) $datosVenta["idventa"],
         ];
         if (Config::MP_WEBHOOK_URL !== "") {
-            $payload["notification_url"] = Config::MP_WEBHOOK_URL;
+            // "?empresa=N" es lo único que le permite al webhook (que no tiene sesión) saber de
+            // qué empresa es este pago, para ir a buscar el access token correcto antes de
+            // siquiera poder consultar la API de MP.
+            $payload["notification_url"] = Config::MP_WEBHOOK_URL . "?empresa=" . intval($datosVenta["idempresa"]);
         }
 
-        $respuesta = self::llamarApi("POST", "/checkout/preferences", $payload);
+        $respuesta = self::llamarApi($accessToken, "POST", "/checkout/preferences", $payload);
 
         if (!isset($respuesta["id"]) || !isset($respuesta["init_point"])) {
             throw new MercadoPagoApiException(
@@ -72,15 +83,15 @@ class MercadoPagoService {
      * y tiene que ir a buscar los detalles — nunca hay que confiar en los datos que manda la
      * notificación en sí, siempre re-consultar contra la API).
      */
-    public static function obtenerPago($mpPaymentId) {
-        self::verificarConfiguracion();
-        return self::llamarApi("GET", "/v1/payments/" . urlencode($mpPaymentId));
+    public static function obtenerPago($accessToken, $mpPaymentId) {
+        self::verificarConfiguracion($accessToken);
+        return self::llamarApi($accessToken, "GET", "/v1/payments/" . urlencode($mpPaymentId));
     }
 
-    private static function llamarApi($metodo, $endpoint, $payload = null) {
+    private static function llamarApi($accessToken, $metodo, $endpoint, $payload = null) {
         $ch = curl_init(self::API_BASE . $endpoint);
         $headers = [
-            "Authorization: Bearer " . Config::MP_ACCESS_TOKEN,
+            "Authorization: Bearer " . $accessToken,
             "Content-Type: application/json",
         ];
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $metodo);

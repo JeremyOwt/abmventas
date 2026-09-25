@@ -1,0 +1,6 @@
+.git
+.claude
+app/Core/secretos.php
+storage/uploads/*
+!storage/uploads/.gitkeep
+!storage/uploads/.htaccess

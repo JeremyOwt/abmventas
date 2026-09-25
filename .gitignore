@@ -1,0 +1,7 @@
+# Configuración propia de cada instalación (claves, credenciales). Molde: app/Core/secretos.example.php
+app/Core/secretos.php
+
+# Archivos subidos por los usuarios
+storage/uploads/*
+!storage/uploads/.gitkeep
+!storage/uploads/.htaccess

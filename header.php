@@ -24,7 +24,7 @@ if (isset($_POST["btnCerrar"])){
   <meta name="description" content="">
   <meta name="author" content="">
 
-  <title><?php echo $pg; ?></title>
+  <title><?php echo e($pg); ?></title>
 
   <!-- Custom fonts for this template-->
   <link href="vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
@@ -99,7 +99,7 @@ if (isset($_POST["btnCerrar"])){
             <!-- Nav Item - User Information -->
             <li class="nav-item dropdown no-arrow">
               <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <span class="mr-2 d-none d-lg-inline text-gray-600 small"><?php echo (isset($_SESSION['nombre']) ? $_SESSION['nombre'] : ''); ?></span>
+                <span class="mr-2 d-none d-lg-inline text-gray-600 small"><?php echo e((isset($_SESSION['nombre']) ? $_SESSION['nombre'] : '')); ?></span>
                 <img class="img-profile rounded-circle" src="img/profile.svg" alt="Perfil">
               </a>
               <!-- Dropdown - User Information -->

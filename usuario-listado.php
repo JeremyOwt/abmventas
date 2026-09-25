@@ -31,17 +31,17 @@ include_once "header.php";
             </tr>
             <?php foreach ($aUsuarios as $usuario): ?>
               <tr>
-                  <td><?php echo $usuario->usuario; ?></td>
-                  <td><?php echo $usuario->nombre; ?></td>
-                  <td><?php echo $usuario->apellido; ?></td>
-                  <td><?php echo $usuario->correo; ?></td>
+                  <td><?php echo e($usuario->usuario); ?></td>
+                  <td><?php echo e($usuario->nombre); ?></td>
+                  <td><?php echo e($usuario->apellido); ?></td>
+                  <td><?php echo e($usuario->correo); ?></td>
                   <td>
-                      <span class="badge <?php echo $usuario->rol === 'administrador' ? 'badge-primary' : 'badge-secondary'; ?>">
-                          <?php echo $usuario->rol === 'administrador' ? 'Administrador' : 'Vendedor'; ?>
+                      <span class="badge <?php echo e($usuario->rol === 'administrador' ? 'badge-primary' : 'badge-secondary'); ?>">
+                          <?php echo e($usuario->rol === 'administrador' ? 'Administrador' : 'Vendedor'); ?>
                       </span>
                   </td>
                   <td style="width: 110px;">
-                      <a href="usuario-formulario.php?id=<?php echo $usuario->idusuario; ?>"><i class="fas fa-search"></i></a>
+                      <a href="usuario-formulario.php?id=<?php echo e($usuario->idusuario); ?>"><i class="fas fa-search"></i></a>
                   </td>
               </tr>
             <?php endforeach;?>

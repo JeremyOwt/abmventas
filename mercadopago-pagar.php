@@ -4,6 +4,7 @@ include_once "app/Core/config.php";
 requerirLogin();
 include_once "app/Modelos/venta.php";
 include_once "app/Modelos/pagomercadopago.php";
+include_once "app/Modelos/integracionempresa.php";
 require_once "app/Servicios/MercadoPagoService.php";
 
 $pg = "Cobrar con Mercado Pago";
@@ -19,6 +20,9 @@ if (!$datosVenta) {
     die("No se encontró la venta solicitada.");
 }
 
+$credencialesMp = IntegracionEmpresa::obtenerMercadoPago(empresaActual());
+$accessToken = $credencialesMp["access_token"] ?? "";
+
 if ($_POST && isset($_POST["btnGenerarLink"])) {
     if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
         die("Error de seguridad (CSRF).");
@@ -28,11 +32,17 @@ if ($_POST && isset($_POST["btnGenerarLink"])) {
     $idPago = $pago->crear($idVenta, $datosVenta["total"]);
 
     try {
-        $resultado = MercadoPagoService::crearPreferencia([
+        $itemsMp = array_map(function($item) {
+            return [
+                "titulo" => $item["producto"],
+                "cantidad" => $item["cantidad"],
+                "precio_unitario" => $item["precio_unitario"],
+            ];
+        }, $datosVenta["items"]);
+        $resultado = MercadoPagoService::crearPreferencia($accessToken, [
             "idventa" => $idVenta,
-            "titulo" => $datosVenta["producto"],
-            "cantidad" => $datosVenta["cantidad"],
-            "precio_unitario" => $datosVenta["preciounitario"],
+            "idempresa" => empresaActual(),
+            "items" => $itemsMp,
         ]);
         $pago->actualizarPreferencia($idPago, $resultado["preference_id"], $resultado["init_point"]);
     } catch (MercadoPagoNoConfiguradoException $e) {
@@ -53,22 +63,27 @@ include_once "header.php";
         <!-- Begin Page Content -->
         <div class="container-fluid">
 
-          <h1 class="h3 mb-4 text-gray-800">Cobrar con Mercado Pago - Venta #<?php echo $idVenta; ?></h1>
+          <h1 class="h3 mb-4 text-gray-800">Cobrar con Mercado Pago - Venta #<?php echo e($idVenta); ?></h1>
 
           <div class="row">
             <div class="col-12 col-lg-8">
               <div class="card shadow mb-4">
                 <div class="card-body">
                   <p><strong>Cliente:</strong> <?php echo htmlspecialchars($datosVenta["cliente"]); ?></p>
-                  <p><strong>Producto:</strong> <?php echo htmlspecialchars($datosVenta["producto"]); ?> x <?php echo intval($datosVenta["cantidad"]); ?></p>
-                  <p><strong>Total a cobrar:</strong> $ <?php echo number_format($datosVenta["total"], 2, ",", "."); ?></p>
+                  <p><strong>Productos:</strong></p>
+                  <ul>
+                    <?php foreach ($datosVenta["items"] as $item): ?>
+                    <li><?php echo htmlspecialchars($item["producto"]); ?> x <?php echo intval($item["cantidad"]); ?></li>
+                    <?php endforeach; ?>
+                  </ul>
+                  <p><strong>Total a cobrar:</strong> $ <?php echo e(number_format($datosVenta["total"], 2, ",", ".")); ?></p>
 
-                  <?php if (!MercadoPagoService::estaConfigurado()): ?>
+                  <?php if (!MercadoPagoService::estaConfigurado($accessToken)): ?>
                     <div class="alert alert-warning">
                       <i class="fas fa-exclamation-triangle"></i>
-                      Mercado Pago todavía no está configurado en este sistema
-                      (falta el access token en <code>app/Core/config.php</code>).
-                      Se puede simular el flujo, pero no se puede generar un link de pago real hasta configurarlo.
+                      Mercado Pago todavía no está configurado para tu negocio.
+                      Se puede simular el flujo, pero no se puede generar un link de pago real hasta
+                      <a href="integraciones.php">cargar tus credenciales</a>.
                     </div>
                   <?php endif; ?>
 
@@ -77,8 +92,8 @@ include_once "header.php";
                     <h5>Estado del pago</h5>
                     <p>
                       Estado:
-                      <span class="badge <?php echo $pago->estado === "aprobado" ? "badge-success" : ($pago->estado === "error" || $pago->estado === "rechazado" ? "badge-danger" : "badge-secondary"); ?>">
-                        <?php echo ucfirst($pago->estado); ?>
+                      <span class="badge <?php echo e($pago->estado === "aprobado" ? "badge-success" : ($pago->estado === "error" || $pago->estado === "rechazado" ? "badge-danger" : "badge-secondary")); ?>">
+                        <?php echo e(ucfirst($pago->estado)); ?>
                       </span>
                     </p>
                     <?php if ($pago->init_point): ?>

@@ -5,6 +5,7 @@ requerirLogin();
 include_once "app/Modelos/producto.php";
 include_once "app/Modelos/tipoproducto.php";
 include_once "app/Modelos/movimientostock.php";
+include_once "app/Modelos/plan.php";
 
 $pg = "Edición de producto";
 
@@ -19,11 +20,17 @@ if ($_POST) {
     }
 
     if (isset($_POST["btnGuardar"])) {
+        $esNuevoProducto = !(isset($_GET["id"]) && $_GET["id"] > 0);
+        $limiteProductos = Plan::estadoProductos();
+
         if (intval($_POST["txtCantidad"] ?? 0) < 0) {
             $msg["texto"] = "La cantidad no puede ser negativa.";
             $msg["codigo"] = "alert-danger";
         } elseif (floatval(str_replace(",", ".", $_POST["txtPrecio"] ?? 0)) < 0) {
             $msg["texto"] = "El precio no puede ser negativo.";
+            $msg["codigo"] = "alert-danger";
+        } elseif ($esNuevoProducto && $limiteProductos["alcanzado"]) {
+            $msg["texto"] = "Llegaste al límite de productos de tu plan ({$limiteProductos['limite']}). Para cargar más, pedí un upgrade.";
             $msg["codigo"] = "alert-danger";
         }
 
@@ -131,8 +138,8 @@ include_once "header.php";
           <?php if (isset($msg)): ?>
             <div class="row">
                 <div class="col-12">
-                    <div class="alert <?php echo $msg["codigo"]; ?>" role="alert">
-                        <?php echo $msg["texto"]; ?>
+                    <div class="alert <?php echo e($msg["codigo"]); ?>" role="alert">
+                        <?php echo e($msg["texto"]); ?>
                     </div>
                 </div>
             </div>
@@ -150,7 +157,12 @@ include_once "header.php";
             <div class="row">
                 <div class="col-6 form-group">
                     <label for="txtNombre">Nombre:</label>
-                    <input type="text" required="" class="form-control" name="txtNombre" id="txtNombre" value="<?php echo $producto->nombre; ?>">
+                    <input type="text" required="" class="form-control" name="txtNombre" id="txtNombre" value="<?php echo e($producto->nombre); ?>">
+                </div>
+                <div class="col-6 form-group">
+                    <label for="txtSku">SKU:</label>
+                    <input type="text" class="form-control" name="txtSku" id="txtSku" value="<?php echo e($producto->sku); ?>">
+                    <small class="text-muted">Tiene que coincidir con el SKU en WooCommerce para vincularlos automáticamente.</small>
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtNombre">Tipo de producto:</label>
@@ -158,9 +170,9 @@ include_once "header.php";
                         <option value="" disabled selected>Seleccionar</option>
                         <?php foreach ($aTipoProductos as $tipo): ?>
                             <?php if ($tipo->idtipoproducto == $producto->fk_idtipoproducto): ?>
-                                <option selected value="<?php echo $tipo->idtipoproducto; ?>"><?php echo $tipo->nombre; ?></option>
+                                <option selected value="<?php echo e($tipo->idtipoproducto); ?>"><?php echo e($tipo->nombre); ?></option>
                             <?php else: ?>
-                                <option value="<?php echo $tipo->idtipoproducto; ?>"><?php echo $tipo->nombre; ?></option>
+                                <option value="<?php echo e($tipo->idtipoproducto); ?>"><?php echo e($tipo->nombre); ?></option>
                             <?php endif;?>
                         <?php endforeach;?>
                     </select>
@@ -168,39 +180,39 @@ include_once "header.php";
 
                 <div class="col-6 form-group">
                     <label for="txtCantidad">Cantidad:</label>
-                    <input type="number" required="" min="0" step="1" class="form-control" name="txtCantidad" id="txtCantidad" value="<?php echo $producto->cantidad; ?>">
+                    <input type="number" required="" min="0" step="1" class="form-control" name="txtCantidad" id="txtCantidad" value="<?php echo e($producto->cantidad); ?>">
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtStockMinimo">Stock mínimo (alerta):</label>
-                    <input type="number" min="0" step="1" class="form-control" name="txtStockMinimo" id="txtStockMinimo" value="<?php echo $producto->stock_minimo; ?>">
+                    <input type="number" min="0" step="1" class="form-control" name="txtStockMinimo" id="txtStockMinimo" value="<?php echo e($producto->stock_minimo); ?>">
                     <small class="text-muted">Dejar en 0 para no recibir alerta de stock bajo.</small>
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtPrecio">Precio:</label>
-                    <input type="number" min="0" step="0.01" class="form-control" name="txtPrecio" id="txtPrecio" value="<?php echo $producto->precio; ?>">
+                    <input type="number" min="0" step="0.01" class="form-control" name="txtPrecio" id="txtPrecio" value="<?php echo e($producto->precio); ?>">
                 </div>
                 <?php if (esAdministrador()): ?>
                 <div class="col-6 form-group">
                     <label for="txtCosto">Costo:</label>
-                    <input type="number" min="0" step="0.01" class="form-control" name="txtCosto" id="txtCosto" value="<?php echo $producto->costo; ?>">
+                    <input type="number" min="0" step="0.01" class="form-control" name="txtCosto" id="txtCosto" value="<?php echo e($producto->costo); ?>">
                 </div>
                 <div class="col-6 form-group">
                     <label>Margen de ganancia:</label>
-                    <div class="form-control-plaintext font-weight-bold <?php echo $producto->margen() >= 0 ? 'text-success' : 'text-danger'; ?>">
-                        <?php echo number_format($producto->margen(), 1, ",", "."); ?>%
+                    <div class="form-control-plaintext font-weight-bold <?php echo e($producto->margen() >= 0 ? 'text-success' : 'text-danger'); ?>">
+                        <?php echo e(number_format($producto->margen(), 1, ",", ".")); ?>%
                     </div>
                 </div>
                 <?php endif; ?>
                 <div class="col-12 form-group">
                     <label for="txtCorreo">Descripción:</label>
-                    <textarea type="text" name="txtDescripcion" id="txtDescripcion"><?php echo $producto->descripcion; ?></textarea>
+                    <textarea type="text" name="txtDescripcion" id="txtDescripcion"><?php echo e($producto->descripcion); ?></textarea>
                 </div>
                 <div class="col-6 form-group">
                     <label for="fileImagen">Imagen:</label>
                     <input type="file" class="form-control-file" name="imagen" id="imagen" accept="image/*" onchange="previsualizarImagen(event)">
                     <div id="contenedorImagenActual" style="max-width: 150px;">
                         <?php if ($producto->imagen != "" && file_exists("storage/uploads/" . $producto->imagen)): ?>
-                            <img src="storage/uploads/<?php echo $producto->imagen; ?>" class="img-thumbnail">
+                            <img src="storage/uploads/<?php echo e($producto->imagen); ?>" class="img-thumbnail">
                         <?php else: ?>
                             <div class="text-muted border rounded p-3">Sin imagen cargada</div>
                         <?php endif; ?>

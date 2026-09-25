@@ -35,7 +35,7 @@ class Localidad{
         );
         $stmt->bind_param("ssi", $this->nombre, $this->cod_postal, $fkIdProvincia);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $this->idlocalidad = $mysqli->insert_id;
         $stmt->close();
@@ -51,7 +51,7 @@ class Localidad{
         );
         $stmt->bind_param("ssii", $this->nombre, $this->cod_postal, $fkIdProvincia, $idlocalidad);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $stmt->close();
         $mysqli->close();
@@ -63,7 +63,7 @@ class Localidad{
         $stmt = $mysqli->prepare("DELETE FROM localidades WHERE idlocalidad = ?");
         $stmt->bind_param("i", $idlocalidad);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $stmt->close();
         $mysqli->close();
@@ -101,7 +101,7 @@ class Localidad{
                 LEFT JOIN provincias p ON l.fk_idprovincia = p.idprovincia
                 ORDER BY p.nombre ASC, l.nombre ASC";
         if (!$resultado = $mysqli->query($sql)) {
-            printf("Error en query: %s\n", $mysqli->error . " " . $sql);
+            error_log("Error en query: " . $mysqli->error . " " . $sql);
         }
         $aResultado = array();
         if($resultado){

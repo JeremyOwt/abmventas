@@ -14,6 +14,10 @@ $cliente->cargarFormulario($_REQUEST);
 $pg = "Listado de clientes";
 
 if ($_POST) {
+    if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
+        die("Error de seguridad (CSRF).");
+    }
+
     if (isset($_POST["btnGuardar"])) {
         if (isset($_GET["id"]) && $_GET["id"] > 0) {
             //Actualizo un cliente existente
@@ -71,8 +75,8 @@ include_once "header.php";
           <?php if (isset($msg)): ?>
             <div class="row">
                 <div class="col-12">
-                    <div class="alert <?php echo $msg["codigo"]; ?>" role="alert">
-                        <?php echo $msg["texto"]; ?>
+                    <div class="alert <?php echo e($msg["codigo"]); ?>" role="alert">
+                        <?php echo e($msg["texto"]); ?>
                     </div>
                 </div>
             </div>
@@ -88,19 +92,19 @@ include_once "header.php";
             <div class="row">
                 <div class="col-6 form-group">
                     <label for="txtNombre">Nombre:</label>
-                    <input type="text" required class="form-control" name="txtNombre" id="txtNombre" value="<?php echo $cliente->nombre ?>">
+                    <input type="text" required class="form-control" name="txtNombre" id="txtNombre" value="<?php echo e($cliente->nombre); ?>">
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtCuit">CUIT:</label>
-                    <input type="text" required class="form-control" name="txtCuit" id="txtCuit" value="<?php echo $cliente->cuit ?>" maxlength="11">
+                    <input type="text" required class="form-control" name="txtCuit" id="txtCuit" value="<?php echo e($cliente->cuit); ?>" maxlength="11">
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtCorreo">Correo:</label>
-                    <input type="" class="form-control" name="txtCorreo" id="txtCorreo" required value="<?php echo $cliente->correo ?>">
+                    <input type="" class="form-control" name="txtCorreo" id="txtCorreo" required value="<?php echo e($cliente->correo); ?>">
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtTelefono">Teléfono:</label>
-                    <input type="number" class="form-control" name="txtTelefono" id="txtTelefono" value="<?php echo $cliente->telefono ?>">
+                    <input type="number" class="form-control" name="txtTelefono" id="txtTelefono" value="<?php echo e($cliente->telefono); ?>">
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtFechaNac" class="d-block">Fecha de nacimiento:</label>
@@ -108,9 +112,9 @@ include_once "header.php";
                         <option selected="" disabled="">DD</option>
                         <?php for ($i = 1; $i <= 31; $i++): ?>
                             <?php if ($cliente->fecha_nac != "" && $i == date_format(date_create($cliente->fecha_nac), "d")): ?>
-                            <option selected><?php echo $i; ?></option>
+                            <option selected><?php echo e($i); ?></option>
                             <?php else: ?>
-                            <option><?php echo $i; ?></option>
+                            <option><?php echo e($i); ?></option>
                             <?php endif;?>
                         <?php endfor;?>
                     </select>
@@ -118,9 +122,9 @@ include_once "header.php";
                         <option selected="" disabled="">MM</option>
                         <?php for ($i = 1; $i <= 12; $i++): ?>
                             <?php if ($cliente->fecha_nac != "" && $i == date_format(date_create($cliente->fecha_nac), "m")): ?>
-                            <option selected><?php echo $i; ?></option>
+                            <option selected><?php echo e($i); ?></option>
                             <?php else: ?>
-                            <option><?php echo $i; ?></option>
+                            <option><?php echo e($i); ?></option>
                             <?php endif;?>
                         <?php endfor;?>
                     </select>
@@ -128,9 +132,9 @@ include_once "header.php";
                         <option selected="" disabled="">YYYY</option>
                         <?php for ($i = 1900; $i <= date("Y"); $i++): ?>
                          <?php if ($cliente->fecha_nac != "" && $i == date_format(date_create($cliente->fecha_nac), "Y")): ?>
-                            <option selected><?php echo $i; ?></option>
+                            <option selected><?php echo e($i); ?></option>
                             <?php else: ?>
-                            <option><?php echo $i; ?></option>
+                            <option><?php echo e($i); ?></option>
                             <?php endif;?>
                         <?php endfor;?> ?>
                     </select>
@@ -149,9 +153,9 @@ include_once "header.php";
                                 <option value="" disabled selected>Seleccionar</option>
                                 <?php foreach ($aProvincias as $provincia): ?>
                                     <?php if ($cliente->fk_idprovincia == $provincia->idprovincia): ?>
-                                        <option selected value="<?php echo $provincia->idprovincia; ?>"><?php echo $provincia->nombre; ?></option>
+                                        <option selected value="<?php echo e($provincia->idprovincia); ?>"><?php echo e($provincia->nombre); ?></option>
                                     <?php else: ?>
-                                        <option value="<?php echo $provincia->idprovincia; ?>"><?php echo $provincia->nombre; ?></option>
+                                        <option value="<?php echo e($provincia->idprovincia); ?>"><?php echo e($provincia->nombre); ?></option>
                                     <?php endif;?>
                                 <?php endforeach;?>
                             </select>
@@ -159,19 +163,19 @@ include_once "header.php";
                         <div class="col-6 form-group">
                             <label for="txtTelefono">Localidad:</label>
                             <select class="form-control" name="lstLocalidad" id="lstLocalidad" required>
-                                <option value="" disabled <?php echo !$cliente->fk_idlocalidad ? "selected" : ""; ?>>Seleccionar</option>
+                                <option value="" disabled <?php echo e(!$cliente->fk_idlocalidad ? "selected" : ""); ?>>Seleccionar</option>
                                 <?php foreach ($aLocalidades as $loc): ?>
                                     <?php if ($cliente->fk_idlocalidad == $loc["idlocalidad"]): ?>
-                                        <option selected value="<?php echo $loc["idlocalidad"]; ?>"><?php echo $loc["nombre"]; ?></option>
+                                        <option selected value="<?php echo e($loc["idlocalidad"]); ?>"><?php echo e($loc["nombre"]); ?></option>
                                     <?php else: ?>
-                                        <option value="<?php echo $loc["idlocalidad"]; ?>"><?php echo $loc["nombre"]; ?></option>
+                                        <option value="<?php echo e($loc["idlocalidad"]); ?>"><?php echo e($loc["nombre"]); ?></option>
                                     <?php endif; ?>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="col-12 form-group">
                             <label for="txtTelefono">Dirección:</label>
-                            <input type="text" class="form-control" name="txtDomicilio" id="txtDomicilio" value="<?php echo $cliente->domicilio ?>">
+                            <input type="text" class="form-control" name="txtDomicilio" id="txtDomicilio" value="<?php echo e($cliente->domicilio); ?>">
                         </div>
                     </div>
                 </div>
@@ -185,7 +189,7 @@ include_once "header.php";
       <!-- End of Main Content -->
 <script>
 $(document).ready( function () {
-    var idCliente = '<?php echo isset($cliente) && $cliente->idcliente > 0 ? $cliente->idcliente : 0 ?>';
+    var idCliente = '<?php echo e(isset($cliente) && $cliente->idcliente > 0 ? $cliente->idcliente : 0); ?>';
 
 } );
 

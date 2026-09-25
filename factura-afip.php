@@ -60,15 +60,20 @@ include_once "header.php";
         <!-- Begin Page Content -->
         <div class="container-fluid">
 
-          <h1 class="h3 mb-4 text-gray-800">Factura AFIP - Venta #<?php echo $idVenta; ?></h1>
+          <h1 class="h3 mb-4 text-gray-800">Factura AFIP - Venta #<?php echo e($idVenta); ?></h1>
 
           <div class="row">
             <div class="col-12 col-lg-8">
               <div class="card shadow mb-4">
                 <div class="card-body">
                   <p><strong>Cliente:</strong> <?php echo htmlspecialchars($datosVenta["cliente"]); ?> (<?php echo htmlspecialchars($datosVenta["cliente_cuit"] ?: "sin CUIT/DNI"); ?>)</p>
-                  <p><strong>Producto:</strong> <?php echo htmlspecialchars($datosVenta["producto"]); ?> x <?php echo intval($datosVenta["cantidad"]); ?></p>
-                  <p><strong>Total:</strong> $ <?php echo number_format($datosVenta["total"], 2, ",", "."); ?></p>
+                  <p><strong>Productos:</strong></p>
+                  <ul>
+                    <?php foreach ($datosVenta["items"] as $item): ?>
+                    <li><?php echo htmlspecialchars($item["producto"]); ?> x <?php echo intval($item["cantidad"]); ?></li>
+                    <?php endforeach; ?>
+                  </ul>
+                  <p><strong>Total:</strong> $ <?php echo e(number_format($datosVenta["total"], 2, ",", ".")); ?></p>
 
                   <?php if (!AfipService::estaConfigurado()): ?>
                     <div class="alert alert-warning">
@@ -85,8 +90,8 @@ include_once "header.php";
                     <p>
                       Tipo: <strong><?php echo htmlspecialchars($comprobante->tipo); ?></strong> —
                       Estado:
-                      <span class="badge <?php echo $comprobante->estado === "autorizado" ? "badge-success" : ($comprobante->estado === "error" || $comprobante->estado === "rechazado" ? "badge-danger" : "badge-secondary"); ?>">
-                        <?php echo ucfirst($comprobante->estado); ?>
+                      <span class="badge <?php echo e($comprobante->estado === "autorizado" ? "badge-success" : ($comprobante->estado === "error" || $comprobante->estado === "rechazado" ? "badge-danger" : "badge-secondary")); ?>">
+                        <?php echo e(ucfirst($comprobante->estado)); ?>
                       </span>
                     </p>
                     <?php if ($comprobante->cae): ?>

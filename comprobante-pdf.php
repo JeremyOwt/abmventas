@@ -28,6 +28,17 @@ if (!$datos) {
 $fecha = date_create($datos["fecha"]);
 $numeroComprobante = str_pad($datos["idventa"], 8, "0", STR_PAD_LEFT);
 
+$filasDetalle = "";
+foreach ($datos["items"] as $item) {
+    $filasDetalle .= '
+    <tr>
+        <td>' . htmlspecialchars($item["producto"]) . '</td>
+        <td>' . intval($item["cantidad"]) . '</td>
+        <td>$ ' . number_format($item["precio_unitario"], 2, ",", ".") . '</td>
+        <td>$ ' . number_format($item["subtotal"], 2, ",", ".") . '</td>
+    </tr>';
+}
+
 $html = '
 <style>
     body { font-family: sans-serif; font-size: 13px; color: #2c2c2c; }
@@ -68,12 +79,7 @@ $html = '
         <th>Precio unitario</th>
         <th>Subtotal</th>
     </tr>
-    <tr>
-        <td>' . htmlspecialchars($datos["producto"]) . '</td>
-        <td>' . intval($datos["cantidad"]) . '</td>
-        <td>$ ' . number_format($datos["preciounitario"], 2, ",", ".") . '</td>
-        <td>$ ' . number_format($datos["total"], 2, ",", ".") . '</td>
-    </tr>
+    ' . $filasDetalle . '
 </table>
 
 <div class="total">Total: $ ' . number_format($datos["total"], 2, ",", ".") . '</div>

@@ -30,9 +30,9 @@ include_once("header.php");
             </tr>
             <?php foreach ($aTipoProductos as $tipo): ?>
               <tr>
-                  <td><?php echo $tipo->nombre; ?></td>
+                  <td><?php echo e($tipo->nombre); ?></td>
                   <td style="width: 110px;">
-                      <a href="tipoproducto-formulario.php?id=<?php echo $tipo->idtipoproducto; ?>"><i class="fas fa-search"></i></a>   
+                      <a href="tipoproducto-formulario.php?id=<?php echo e($tipo->idtipoproducto); ?>"><i class="fas fa-search"></i></a>   
                   </td>
               </tr>
             <?php endforeach; ?>

@@ -30,11 +30,11 @@ include_once("header.php");
             </tr>
             <?php foreach ($aLocalidades as $localidad): ?>
               <tr>
-                  <td><?php echo $localidad->provincia; ?></td>
-                  <td><?php echo $localidad->nombre; ?></td>
-                  <td><?php echo $localidad->cod_postal; ?></td>
+                  <td><?php echo e($localidad->provincia); ?></td>
+                  <td><?php echo e($localidad->nombre); ?></td>
+                  <td><?php echo e($localidad->cod_postal); ?></td>
                   <td style="width: 110px;">
-                      <a href="localidad-formulario.php?id=<?php echo $localidad->idlocalidad; ?>"><i class="fas fa-search"></i></a>
+                      <a href="localidad-formulario.php?id=<?php echo e($localidad->idlocalidad); ?>"><i class="fas fa-search"></i></a>
                   </td>
               </tr>
             <?php endforeach; ?>

@@ -1,0 +1,20 @@
+# Carpeta de archivos subidos por los usuarios (imágenes de productos). Acá nunca tiene que
+# ejecutarse código: si algún día se colara un .php (u otra extensión ejecutable) por un error en
+# la validación de subidas, Apache lo bloquea en vez de correrlo.
+
+# Apagar PHP por completo en esta carpeta.
+<IfModule php_module>
+    php_flag engine off
+</IfModule>
+
+# Y además negar el acceso a cualquier extensión ejecutable, aunque PHP esté configurado de otra forma.
+<FilesMatch "\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|shtml|htaccess)$">
+    Require all denied
+</FilesMatch>
+
+Options -ExecCGI -Indexes
+
+# Que el navegador no "adivine" el tipo de archivo (ej. interpretar una imagen trucha como HTML).
+<IfModule headers_module>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

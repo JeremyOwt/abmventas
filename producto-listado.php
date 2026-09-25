@@ -49,6 +49,7 @@ include_once("header.php");
             <tr>
                 <th>Foto</th>
                 <th>Nombre</th>
+                <th>SKU</th>
                 <th>Cantidad</th>
                 <th>Precio</th>
                 <?php if (esAdministrador()): ?><th>Margen</th><?php endif; ?>
@@ -58,28 +59,29 @@ include_once("header.php");
               <tr>
                   <td>
                       <?php if ($producto->imagen != "" && file_exists("storage/uploads/" . $producto->imagen)): ?>
-                        <img src="storage/uploads/<?php echo $producto->imagen; ?>" class="img-thumbnail">
+                        <img src="storage/uploads/<?php echo e($producto->imagen); ?>" class="img-thumbnail">
                       <?php else: ?>
                         <span class="text-muted">Sin imagen</span>
                       <?php endif; ?>
                   </td>
-                  <td><?php echo $producto->nombre; ?></td>
+                  <td><?php echo e($producto->nombre); ?></td>
+                  <td class="text-muted"><?php echo htmlspecialchars($producto->sku ?? ""); ?></td>
                   <td>
-                      <?php echo $producto->cantidad; ?>
+                      <?php echo e($producto->cantidad); ?>
                       <?php if ($producto->stockBajo()): ?>
-                        <span class="badge badge-danger ml-1" title="Stock mínimo: <?php echo $producto->stock_minimo; ?>">Stock bajo</span>
+                        <span class="badge badge-danger ml-1" title="Stock mínimo: <?php echo e($producto->stock_minimo); ?>">Stock bajo</span>
                       <?php endif; ?>
                   </td>
-                  <td>$ <?php echo number_format($producto->precio, 2, ",", "."); ?></td>
+                  <td>$ <?php echo e(number_format($producto->precio, 2, ",", ".")); ?></td>
                   <?php if (esAdministrador()): ?>
-                  <td class="<?php echo $producto->margen() >= 0 ? 'text-success' : 'text-danger'; ?>">
-                      <?php echo number_format($producto->margen(), 1, ",", "."); ?>%
+                  <td class="<?php echo e($producto->margen() >= 0 ? 'text-success' : 'text-danger'); ?>">
+                      <?php echo e(number_format($producto->margen(), 1, ",", ".")); ?>%
                   </td>
                   <?php endif; ?>
                   <td style="width: 110px;">
-                      <a class="btn btn-link btn-sm p-0 mr-2" href="producto-formulario.php?id=<?php echo $producto->idproducto; ?>" title="Ver/editar"><i class="fas fa-search"></i></a>
+                      <a class="btn btn-link btn-sm p-0 mr-2" href="producto-formulario.php?id=<?php echo e($producto->idproducto); ?>" title="Ver/editar"><i class="fas fa-search"></i></a>
                       <?php if (esAdministrador()): ?>
-                      <button type="submit" class="btn btn-danger btn-sm" name="btnBorrarProducto" value="<?php echo $producto->idproducto; ?>" title="Eliminar" onclick="return confirm('¿Eliminar este producto?');"><i class="fas fa-trash-alt"></i> Eliminar</button>
+                      <button type="submit" class="btn btn-danger btn-sm" name="btnBorrarProducto" value="<?php echo e($producto->idproducto); ?>" title="Eliminar" onclick="return confirm('¿Eliminar este producto?');"><i class="fas fa-trash-alt"></i> Eliminar</button>
                       <?php endif; ?>
                   </td>
               </tr>

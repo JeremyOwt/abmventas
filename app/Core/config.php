@@ -1,26 +1,57 @@
 <?php
-session_start();
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
+// Valores por instalación: secretos.php (no versionado, ver secretos.example.php) y, por encima,
+// variables de entorno con el mismo nombre (Docker/Render). Nada sensible vive en este archivo.
+if (!defined('SECRETOS_CARGADOS')) {
+    $secretos = is_file(__DIR__ . '/secretos.php') ? require __DIR__ . '/secretos.php' : [];
+    $claves = ["APP_DEBUG", "DB_HOST", "DB_PORT", "DB_USER", "DB_PASS", "DB_NAME", "NEGOCIO_NOMBRE",
+        "NEGOCIO_CUIT", "NEGOCIO_DOMICILIO", "MP_WEBHOOK_URL", "WOOCOMMERCE_WEBHOOK_URL", "APP_ENCRYPTION_KEY"];
+    foreach ($claves as $clave) {
+        $deEntorno = getenv($clave);
+        $valor = $deEntorno !== false ? $deEntorno : ($secretos[$clave] ?? "");
+        define("SECRETO_" . $clave, $clave === "APP_DEBUG" ? filter_var($valor, FILTER_VALIDATE_BOOLEAN) : (string)$valor);
+    }
+    define('SECRETOS_CARGADOS', true);
+    unset($secretos, $claves, $clave, $deEntorno, $valor);
+}
 
-//Iniciamos la session
+// Errores en pantalla solo con APP_DEBUG — en producción filtrarían rutas, SQL y datos internos.
+// Siempre se registran en el log de PHP.
+error_reporting(E_ALL);
+ini_set('display_errors', SECRETO_APP_DEBUG ? '1' : '0');
+ini_set('display_startup_errors', SECRETO_APP_DEBUG ? '1' : '0');
+ini_set('log_errors', '1');
 
 date_default_timezone_set('America/Argentina/Buenos_Aires');
-//date_default_timezone_set("America/Bogota");
 
+// Cookie de sesión: inaccesible desde JS, no se manda en requests cross-site de terceros, y solo
+// por HTTPS cuando el sitio se sirve por HTTPS. Los endpoints server-to-server (webhooks) definen
+// SIN_SESION antes de incluir este archivo: no mandan cookie, así que cada llamada crearía un
+// archivo de sesión nuevo que nadie vuelve a usar.
+if (!defined('SIN_SESION') && session_status() === PHP_SESSION_NONE) {
+    $esHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $esHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    ini_set('session.use_strict_mode', '1');
+    session_start();
+}
 
 class Config {
-    const BBDD_HOST = "127.0.0.1"; //127.0.0.1
-    const BBDD_PORT = "3306"; //3306
-    const BBDD_USUARIO = "root"; //root
-    const BBDD_CLAVE = "";
-    const BBDD_NOMBRE = "abmventas";
+    const BBDD_HOST = SECRETO_DB_HOST;
+    const BBDD_PORT = SECRETO_DB_PORT;
+    const BBDD_USUARIO = SECRETO_DB_USER;
+    const BBDD_CLAVE = SECRETO_DB_PASS;
+    const BBDD_NOMBRE = SECRETO_DB_NAME;
 
-    // Datos del negocio para los comprobantes en PDF. Editar con los datos reales antes de usar en producción.
-    const NEGOCIO_NOMBRE = "Mi Negocio";
-    const NEGOCIO_CUIT = "";
-    const NEGOCIO_DOMICILIO = "";
+    // Datos del negocio para los comprobantes en PDF (ver secretos.php).
+    const NEGOCIO_NOMBRE = SECRETO_NEGOCIO_NOMBRE;
+    const NEGOCIO_CUIT = SECRETO_NEGOCIO_CUIT;
+    const NEGOCIO_DOMICILIO = SECRETO_NEGOCIO_DOMICILIO;
 
     // Facturación electrónica AFIP (WSFEv1). Completar cuando exista certificado de homologación/producción.
     // Sin AFIP_CUIT ni AFIP_CERT_PATH configurados, AfipService rechaza cualquier intento de emisión.
@@ -30,15 +61,45 @@ class Config {
     const AFIP_KEY_PATH = "";
     const AFIP_MODO = "homologacion"; // homologacion | produccion
 
-    // Mercado Pago (Checkout Pro). Completar con las credenciales de la cuenta de MP del negocio
-    // (Panel de desarrolladores > Tus integraciones > credenciales de prueba o de producción).
-    const MP_ACCESS_TOKEN = "";
-    const MP_PUBLIC_KEY = "";
-    // URL pública donde MP puede llamar al webhook (debe ser accesible desde internet, no localhost).
-    const MP_WEBHOOK_URL = "";
+    // Las credenciales de Mercado Pago (y de cualquier integración futura) ya NO van acá — son
+    // por empresa, se cargan desde "Integraciones" logueado como admin, y se guardan cifradas en
+    // la tabla integraciones_empresa (ver app/Modelos/integracionempresa.php).
+
+    // URL pública base del webhook (debe ser accesible desde internet, no localhost). Es la misma
+    // para todas las empresas de esta instalación — a cada preferencia se le agrega "?empresa=N"
+    // al crearla, para que el webhook sepa de qué empresa es el pago sin depender de una sesión.
+    const MP_WEBHOOK_URL = SECRETO_MP_WEBHOOK_URL;
+    const WOOCOMMERCE_WEBHOOK_URL = SECRETO_WOOCOMMERCE_WEBHOOK_URL;
+
+    // Clave simétrica (AES-256) para cifrar credenciales de integraciones en la base de datos.
+    // Si se pierde o se cambia, hay que volver a cargar todas las credenciales — no hay forma de
+    // recuperarlas. Viene de secretos.php / variable de entorno APP_ENCRYPTION_KEY.
+    const APP_ENCRYPTION_KEY = SECRETO_APP_ENCRYPTION_KEY;
 }
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+
+// Escapa cualquier valor antes de imprimirlo en HTML (texto o atributo). Todo dato que venga de
+// la base, de la sesión o del request tiene que pasar por acá — incluye datos importados de
+// canales externos (un comprador de WooCommerce elige su propio nombre de facturación).
+if (!function_exists('e')) {
+    function e($valor)
+    {
+        return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, 'UTF-8');
+    }
+}
+
+// Regla única de contraseñas (alta pública en registrar.php y alta/edición en
+// usuario-formulario.php). Devuelve el mensaje de error, o null si la clave es válida.
+if (!defined('CLAVE_LONGITUD_MINIMA')) {
+    define('CLAVE_LONGITUD_MINIMA', 8);
+}
+if (!function_exists('validarClave')) {
+    function validarClave($clave)
+    {
+        if (mb_strlen((string)$clave) < CLAVE_LONGITUD_MINIMA) {
+            return "La contraseña tiene que tener al menos " . CLAVE_LONGITUD_MINIMA . " caracteres.";
+        }
+        return null;
+    }
 }
 
 if (!function_exists('obtenerCsrfToken')) {
@@ -65,6 +126,32 @@ if (!function_exists('requerirLogin')) {
             header("Location: login.php");
             exit;
         }
+
+        // La sesión solo guarda datos copiados al momento del login. Si después el usuario fue
+        // borrado, cambiado de rol, o su empresa ya no existe, la sesión no se entera sola: un
+        // vendedor dado de baja seguiría adentro, y la app mostraría una empresa inexistente
+        // (vacía). Se revalida contra la base en cada request (una consulta por PK, barata).
+        require_once __DIR__ . '/conexion.php';
+        $mysqli = obtenerConexion();
+        $idUsuario = intval($_SESSION["idusuario"] ?? 0);
+        $idEmpresa = intval($_SESSION["idempresa"] ?? 0);
+        $stmt = $mysqli->prepare(
+            "SELECT U.rol FROM usuarios U INNER JOIN empresas E ON E.idempresa = U.fk_idempresa
+             WHERE U.idusuario = ? AND U.fk_idempresa = ? AND E.estado = 'activa'"
+        );
+        $stmt->bind_param("ii", $idUsuario, $idEmpresa);
+        $stmt->execute();
+        $fila = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        $mysqli->close();
+
+        if (!$fila) {
+            $_SESSION = [];
+            session_destroy();
+            header("Location: login.php");
+            exit;
+        }
+        $_SESSION["rol"] = $fila["rol"];
     }
 }
 
@@ -91,6 +178,16 @@ if (!function_exists('esAdministrador')) {
     function esAdministrador()
     {
         return isset($_SESSION["rol"]) && $_SESSION["rol"] === "administrador";
+    }
+}
+
+// Empresa (tenant) del usuario logueado. Todo modelo que lea o escriba datos de negocio
+// (productos, clientes, ventas, stock, comprobantes, pagos, usuarios) tiene que filtrar/asignar
+// por este id — nunca confiar en un empresa_id que venga de un formulario o de la URL.
+if (!function_exists('empresaActual')) {
+    function empresaActual()
+    {
+        return isset($_SESSION["idempresa"]) ? intval($_SESSION["idempresa"]) : null;
     }
 }
 ?>

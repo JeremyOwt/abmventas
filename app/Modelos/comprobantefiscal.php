@@ -26,15 +26,16 @@ class ComprobanteFiscal {
     // Crea el registro en estado "pendiente", antes de intentar autorizarlo contra AFIP.
     public function crearPendiente($idVenta, $tipo, $puntoVenta, $idUsuario = null) {
         $mysqli = obtenerConexion();
+        $fkIdEmpresa = empresaActual();
         $idVenta = intval($idVenta);
         $puntoVenta = intval($puntoVenta);
         $idUsuario = $idUsuario !== null ? intval($idUsuario) : null;
         $stmt = $mysqli->prepare(
-            "INSERT INTO comprobantes (fk_idventa, tipo, punto_venta, estado, fk_idusuario) VALUES (?, ?, ?, 'pendiente', ?)"
+            "INSERT INTO comprobantes (fk_idempresa, fk_idventa, tipo, punto_venta, estado, fk_idusuario) VALUES (?, ?, ?, ?, 'pendiente', ?)"
         );
-        $stmt->bind_param("isii", $idVenta, $tipo, $puntoVenta, $idUsuario);
+        $stmt->bind_param("iisii", $fkIdEmpresa, $idVenta, $tipo, $puntoVenta, $idUsuario);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $this->idcomprobante = $mysqli->insert_id;
         $stmt->close();
@@ -46,12 +47,13 @@ class ComprobanteFiscal {
     public function actualizarResultado($idComprobante, $estado, $numero = null, $cae = null, $caeVencimiento = null, $detalleError = null) {
         $mysqli = obtenerConexion();
         $idComprobante = intval($idComprobante);
+        $fkIdEmpresa = empresaActual();
         $stmt = $mysqli->prepare(
-            "UPDATE comprobantes SET estado = ?, numero = ?, cae = ?, cae_vencimiento = ?, detalle_error = ? WHERE idcomprobante = ?"
+            "UPDATE comprobantes SET estado = ?, numero = ?, cae = ?, cae_vencimiento = ?, detalle_error = ? WHERE idcomprobante = ? AND fk_idempresa = ?"
         );
-        $stmt->bind_param("sisssi", $estado, $numero, $cae, $caeVencimiento, $detalleError, $idComprobante);
+        $stmt->bind_param("sisssii", $estado, $numero, $cae, $caeVencimiento, $detalleError, $idComprobante, $fkIdEmpresa);
         if (!$stmt->execute()) {
-            printf("Error en query: %s\n", $stmt->error);
+            error_log("Error en query: " . $stmt->error);
         }
         $stmt->close();
         $mysqli->close();
@@ -60,8 +62,9 @@ class ComprobanteFiscal {
     public function obtenerPorVenta($idVenta) {
         $mysqli = obtenerConexion();
         $idVenta = intval($idVenta);
-        $stmt = $mysqli->prepare("SELECT * FROM comprobantes WHERE fk_idventa = ?");
-        $stmt->bind_param("i", $idVenta);
+        $fkIdEmpresa = empresaActual();
+        $stmt = $mysqli->prepare("SELECT * FROM comprobantes WHERE fk_idventa = ? AND fk_idempresa = ?");
+        $stmt->bind_param("ii", $idVenta, $fkIdEmpresa);
         $stmt->execute();
         $resultado = $stmt->get_result();
         $fila = $resultado->fetch_assoc();

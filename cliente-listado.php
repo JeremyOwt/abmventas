@@ -31,13 +31,13 @@ include_once("header.php");
             </tr>
             <?php foreach ($aClientes as $cliente): ?>
               <tr>
-                  <td><?php echo $cliente->cuit; ?></td>
-                  <td><?php echo $cliente->nombre; ?></td>
-                  <td><?php echo date_format(date_create($cliente->fecha_nac), "d/m/Y"); ?></td>
-                  <td><?php echo $cliente->telefono; ?></td>
-                  <td><?php echo $cliente->correo; ?></td>
+                  <td><?php echo e($cliente->cuit); ?></td>
+                  <td><?php echo e($cliente->nombre); ?></td>
+                  <td><?php echo $cliente->fecha_nac ? e(date_format(date_create($cliente->fecha_nac), "d/m/Y")) : "—"; ?></td>
+                  <td><?php echo e($cliente->telefono); ?></td>
+                  <td><?php echo e($cliente->correo); ?></td>
                   <td style="width: 110px;">
-                      <a href="cliente-formulario.php?id=<?php echo $cliente->idcliente; ?>"><i class="fas fa-search"></i></a>   
+                      <a href="cliente-formulario.php?id=<?php echo e($cliente->idcliente); ?>"><i class="fas fa-search"></i></a>   
                   </td>
               </tr>
             <?php endforeach; ?>

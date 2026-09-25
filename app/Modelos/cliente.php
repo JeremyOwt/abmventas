@@ -5,6 +5,7 @@ require_once __DIR__ . '/../Core/conexion.php';
 class Cliente
 {
     public $idcliente;
+    public $fk_idempresa;
     public $nombre;
     public $cuit;
     public $correo;
@@ -38,16 +39,21 @@ class Cliente
     public function insertar()
     {
         $mysqli = obtenerConexion();
-        $sql = "INSERT INTO clientes (nombre, cuit, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        $sql = "INSERT INTO clientes (fk_idempresa, nombre, cuit, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) {
-            die("Error en query: " . $mysqli->error);
+            { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
         }
-        $fkIdProvincia = intval($this->fk_idprovincia);
+        $fkIdEmpresa = empresaActual();
+        // fk_idprovincia y fecha_nac tienen que viajar como NULL de verdad (no 0 / "") cuando no
+        // hay dato — 0 rompe la FK a provincias, y "" en una columna DATE con NO_ZERO_DATE tira
+        // el mismo error de "cannot be null" que ya pisamos una vez con ventas.fecha.
+        $fkIdProvincia = !empty($this->fk_idprovincia) ? intval($this->fk_idprovincia) : null;
         $fkIdLocalidad = $this->fk_idlocalidad !== null && $this->fk_idlocalidad !== "" ? intval($this->fk_idlocalidad) : null;
-        $stmt->bind_param("sssssii", $this->nombre, $this->cuit, $this->correo, $this->telefono, $this->fecha_nac, $fkIdProvincia, $fkIdLocalidad);
+        $fechaNac = !empty($this->fecha_nac) ? $this->fecha_nac : null;
+        $stmt->bind_param("isssssii", $fkIdEmpresa, $this->nombre, $this->cuit, $this->correo, $this->telefono, $fechaNac, $fkIdProvincia, $fkIdLocalidad);
         if (!$stmt->execute()) {
-            die("Error en query: " . $stmt->error);
+            { error_log("Error en query: " . $stmt->error); die("Error interno al guardar los datos."); }
         }
         $this->idcliente = $stmt->insert_id;
         $stmt->close();
@@ -57,17 +63,18 @@ class Cliente
     public function actualizar()
     {
         $mysqli = obtenerConexion();
-        $sql = "UPDATE clientes SET nombre = ?, cuit = ?, correo = ?, telefono = ?, fecha_nac = ?, fk_idprovincia = ?, fk_idlocalidad = ? WHERE idcliente = ?";
+        $sql = "UPDATE clientes SET nombre = ?, cuit = ?, correo = ?, telefono = ?, fecha_nac = ?, fk_idprovincia = ?, fk_idlocalidad = ? WHERE idcliente = ? AND fk_idempresa = ?";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) {
-            die("Error en query: " . $mysqli->error);
+            { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
         }
         $fkIdProvincia = intval($this->fk_idprovincia);
         $fkIdLocalidad = $this->fk_idlocalidad !== null && $this->fk_idlocalidad !== "" ? intval($this->fk_idlocalidad) : null;
         $idcliente = intval($this->idcliente);
-        $stmt->bind_param("sssssiii", $this->nombre, $this->cuit, $this->correo, $this->telefono, $this->fecha_nac, $fkIdProvincia, $fkIdLocalidad, $idcliente);
+        $fkIdEmpresa = empresaActual();
+        $stmt->bind_param("sssssiiii", $this->nombre, $this->cuit, $this->correo, $this->telefono, $this->fecha_nac, $fkIdProvincia, $fkIdLocalidad, $idcliente, $fkIdEmpresa);
         if (!$stmt->execute()) {
-            die("Error en query: " . $stmt->error);
+            { error_log("Error en query: " . $stmt->error); die("Error interno al guardar los datos."); }
         }
         $stmt->close();
         $mysqli->close();
@@ -76,34 +83,66 @@ class Cliente
     public function eliminar()
     {
         $mysqli = obtenerConexion();
-        $sql = "DELETE FROM clientes WHERE idcliente = ?";
+        $sql = "DELETE FROM clientes WHERE idcliente = ? AND fk_idempresa = ?";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) {
-            die("Error en query: " . $mysqli->error);
+            { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
         }
         $idcliente = intval($this->idcliente);
-        $stmt->bind_param("i", $idcliente);
+        $fkIdEmpresa = empresaActual();
+        $stmt->bind_param("ii", $idcliente, $fkIdEmpresa);
         if (!$stmt->execute()) {
-            die("Error en query: " . $stmt->error);
+            { error_log("Error en query: " . $stmt->error); die("Error interno al guardar los datos."); }
         }
         $stmt->close();
         $mysqli->close();
     }
 
+    // Para el alta automática de clientes desde pedidos de canales externos (WooCommerce):
+    // busca por correo dentro de la empresa actual antes de crear uno nuevo, para no duplicar
+    // al mismo comprador en cada pedido.
+    public function obtenerPorCorreo($correo)
+    {
+        $mysqli = obtenerConexion();
+        $sql = "SELECT idcliente, nombre, cuit, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad FROM clientes WHERE correo = ? AND fk_idempresa = ? LIMIT 1";
+        $stmt = $mysqli->prepare($sql);
+        $fkIdEmpresa = empresaActual();
+        $stmt->bind_param("si", $correo, $fkIdEmpresa);
+        $stmt->execute();
+        $fila = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        $mysqli->close();
+        if (!$fila) {
+            return null;
+        }
+        $this->idcliente = $fila["idcliente"];
+        $this->fk_idempresa = $fkIdEmpresa;
+        $this->nombre = $fila["nombre"];
+        $this->cuit = $fila["cuit"];
+        $this->correo = $fila["correo"];
+        $this->telefono = $fila["telefono"];
+        $this->fecha_nac = $fila["fecha_nac"];
+        $this->fk_idprovincia = $fila["fk_idprovincia"];
+        $this->fk_idlocalidad = $fila["fk_idlocalidad"];
+        return $this;
+    }
+
     public function obtenerPorId()
     {
         $mysqli = obtenerConexion();
-        $sql = "SELECT idcliente, nombre, cuit, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad FROM clientes WHERE idcliente = ?";
+        $sql = "SELECT idcliente, nombre, cuit, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad FROM clientes WHERE idcliente = ? AND fk_idempresa = ?";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) {
-            die("Error en query: " . $mysqli->error);
+            { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
         }
         $idcliente = intval($this->idcliente);
-        $stmt->bind_param("i", $idcliente);
+        $fkIdEmpresa = empresaActual();
+        $stmt->bind_param("ii", $idcliente, $fkIdEmpresa);
         $stmt->execute();
         $resultado = $stmt->get_result();
         if ($fila = $resultado->fetch_assoc()) {
             $this->idcliente = $fila["idcliente"];
+            $this->fk_idempresa = $fkIdEmpresa;
             $this->nombre = $fila["nombre"];
             $this->cuit = $fila["cuit"];
             $this->correo = $fila["correo"];
@@ -120,6 +159,7 @@ class Cliente
     public function obtenerTodos()
     {
         $mysqli = obtenerConexion();
+        $fkIdEmpresa = empresaActual();
         $sql = "SELECT
                     c.idcliente,
                     c.nombre,
@@ -134,11 +174,15 @@ class Cliente
                 FROM clientes c
                 LEFT JOIN provincias p ON c.fk_idprovincia = p.idprovincia
                 LEFT JOIN localidades l ON c.fk_idlocalidad = l.idlocalidad
+                WHERE c.fk_idempresa = ?
                 ORDER BY c.nombre ASC";
-        $resultado = $mysqli->query($sql);
-        if (!$resultado) {
-            die("Error en query: " . $mysqli->error);
+        $stmt = $mysqli->prepare($sql);
+        if (!$stmt) {
+            { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
         }
+        $stmt->bind_param("i", $fkIdEmpresa);
+        $stmt->execute();
+        $resultado = $stmt->get_result();
         $aResultado = array();
         while ($fila = $resultado->fetch_assoc()) {
             $cliente = new Cliente();
@@ -154,6 +198,7 @@ class Cliente
             $cliente->localidad = $fila["localidad"];
             $aResultado[] = $cliente;
         }
+        $stmt->close();
         $mysqli->close();
         return $aResultado;
     }

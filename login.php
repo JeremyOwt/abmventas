@@ -1,29 +1,69 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
-
-include_once "app/Modelos/usuario.php";
 include_once "app/Core/config.php";
+include_once "app/Modelos/usuario.php";
 
-//Es postback?
-if ($_POST) {
-  $txtUsuario = $_POST["txtUsuario"];
-  $txtClave = $_POST["txtClave"];
+// Límite de intentos fallidos en una ventana de tiempo, por usuario (frena fuerza bruta contra
+// una cuenta) y por IP (frena probar muchas cuentas desde el mismo origen). Ver login_intentos.
+const LOGIN_VENTANA_MINUTOS = 15;
+const LOGIN_MAX_POR_USUARIO = 5;
+const LOGIN_MAX_POR_IP = 20;
 
-  $entidadUsuario = new Usuario();
-  $entidadUsuario->obtenerPorUsuario($txtUsuario);
+function loginBloqueado($mysqli, $ip, $usuario) {
+  $stmt = $mysqli->prepare(
+    "SELECT
+       SUM(ip = ?) AS por_ip,
+       SUM(usuario = ?) AS por_usuario
+     FROM login_intentos
+     WHERE fecha > NOW() - INTERVAL " . LOGIN_VENTANA_MINUTOS . " MINUTE AND (ip = ? OR usuario = ?)"
+  );
+  $stmt->bind_param("ssss", $ip, $usuario, $ip, $usuario);
+  $stmt->execute();
+  $fila = $stmt->get_result()->fetch_assoc();
+  $stmt->close();
+  return intval($fila["por_ip"]) >= LOGIN_MAX_POR_IP || intval($fila["por_usuario"]) >= LOGIN_MAX_POR_USUARIO;
+}
 
-  if ($txtUsuario == $entidadUsuario->usuario && password_verify($txtClave, $entidadUsuario->clave)) {
-    $_SESSION["nombre"] = $entidadUsuario->nombre . " " . $entidadUsuario->apellido;
-    $_SESSION["rol"] = $entidadUsuario->rol;
-    $_SESSION["idusuario"] = $entidadUsuario->idusuario;
-    header("location: index.php");
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+  $txtUsuario = trim($_POST["txtUsuario"] ?? "");
+  $txtClave = $_POST["txtClave"] ?? "";
+  $ip = $_SERVER["REMOTE_ADDR"] ?? "";
 
-    //Si no es correcto la clave o el usuario mostrar en pantalla "Usuario o clave incorrecto"
+  $mysqli = obtenerConexion();
+
+  if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
+    $msg = "La sesión expiró. Volvé a intentar.";
+  } elseif (loginBloqueado($mysqli, $ip, $txtUsuario)) {
+    $msg = "Demasiados intentos fallidos. Esperá " . LOGIN_VENTANA_MINUTOS . " minutos y volvé a intentar.";
   } else {
+    $entidadUsuario = new Usuario();
+    $existe = $txtUsuario !== "" && $entidadUsuario->obtenerPorUsuario($txtUsuario);
+
+    if ($existe && password_verify($txtClave, $entidadUsuario->clave)) {
+      $stmt = $mysqli->prepare("DELETE FROM login_intentos WHERE usuario = ?");
+      $stmt->bind_param("s", $txtUsuario);
+      $stmt->execute();
+      $stmt->close();
+      $mysqli->close();
+
+      // Id de sesión nuevo al autenticar: evita que alguien que haya fijado de antemano el id de
+      // sesión de la víctima (session fixation) quede logueado con ella.
+      session_regenerate_id(true);
+      $_SESSION["nombre"] = $entidadUsuario->nombre . " " . $entidadUsuario->apellido;
+      $_SESSION["rol"] = $entidadUsuario->rol;
+      $_SESSION["idusuario"] = $entidadUsuario->idusuario;
+      $_SESSION["idempresa"] = $entidadUsuario->fk_idempresa;
+      unset($_SESSION["csrf_token"]);
+      header("Location: index.php");
+      exit;
+    }
+
+    $stmt = $mysqli->prepare("INSERT INTO login_intentos (ip, usuario) VALUES (?, ?)");
+    $stmt->bind_param("ss", $ip, $txtUsuario);
+    $stmt->execute();
+    $stmt->close();
     $msg = "Usuario o clave incorrecto";
   }
+  $mysqli->close();
 }
 
 
@@ -91,9 +131,15 @@ if ($_POST) {
                     <h1 class="h4 text-gray-900 mb-4">Bienvenido</h1>
                   </div>
                   <form action="" method="POST" class="user">
+                    <input type="hidden" name="csrf_token" value="<?php echo e(obtenerCsrfToken()); ?>">
+                    <?php if (isset($_GET["creada"])): ?>
+                      <div class="alert alert-success" role="alert">
+                        Tu negocio se creó correctamente. Iniciá sesión para empezar.
+                      </div>
+                    <?php endif; ?>
                     <?php if (isset($msg)): ?>
                       <div class="alert alert-danger" role="alert">
-                        <?php echo $msg; ?>
+                        <?php echo e($msg); ?>
                       </div>
                     <?php endif; ?>
                     <div class="form-group">
@@ -102,22 +148,13 @@ if ($_POST) {
                     <div class="form-group">
                       <input type="password" class="form-control form-control-user" id="txtClave" name="txtClave" placeholder="Clave">
                     </div>
-                    <div class="form-group">
-                      <div class="custom-control custom-checkbox small">
-                        <input type="checkbox" class="custom-control-input" id="customCheck">
-                        <label class="custom-control-label" for="customCheck">Recordarme</label>
-                      </div>
-                    </div>
                     <button type="submit" class="btn btn-primary btn-user btn-block">
                       Entrar
                     </button>
                   </form>
                   <hr>
                   <div class="text-center">
-                    <a class="small" href="forgot-password.html">Olvidaste la clave?</a>
-                  </div>
-                  <div class="text-center">
-                    <a class="small" href="register.html">Crear una cuenta!</a>
+                    <a class="small" href="registrar.php">Crear mi negocio</a>
                   </div>
                 </div>
               </div>

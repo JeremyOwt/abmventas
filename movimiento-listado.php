@@ -30,15 +30,17 @@ include_once "header.php";
 
           <div class="row mb-3">
             <div class="col-12">
-              <form method="GET" class="form-inline">
+              <!-- Sin <form>: header.php ya envuelve toda la página en un form y el navegador ignora
+                   un form anidado (el filtro terminaba enviándose como POST y no filtraba). -->
+              <div class="form-inline">
                 <label for="idproducto" class="mr-2">Filtrar por producto:</label>
-                <select name="idproducto" id="idproducto" class="form-control mr-2" onchange="this.form.submit()">
+                <select name="idproducto" id="idproducto" class="form-control mr-2" onchange="location.href = 'movimiento-listado.php' + (this.value !== '0' ? '?idproducto=' + encodeURIComponent(this.value) : '')">
                     <option value="0">Todos los productos</option>
                     <?php foreach ($aProductos as $p): ?>
-                        <option value="<?php echo $p->idproducto; ?>" <?php echo $idProductoFiltro == $p->idproducto ? "selected" : ""; ?>><?php echo $p->nombre; ?></option>
+                        <option value="<?php echo e($p->idproducto); ?>" <?php echo e($idProductoFiltro == $p->idproducto ? "selected" : ""); ?>><?php echo e($p->nombre); ?></option>
                     <?php endforeach; ?>
                 </select>
-              </form>
+              </div>
             </div>
           </div>
 
@@ -54,16 +56,16 @@ include_once "header.php";
             </tr>
             <?php foreach ($aMovimientos as $mov): ?>
               <tr>
-                  <td><?php echo date_format(date_create($mov["fecha"]), "d/m/Y H:i"); ?></td>
+                  <td><?php echo e(date_format(date_create($mov["fecha"]), "d/m/Y H:i")); ?></td>
                   <td><?php echo htmlspecialchars($mov["producto"]); ?></td>
                   <td>
-                      <span class="badge <?php echo $etiquetasTipo[$mov["tipo"]][1]; ?>">
-                          <?php echo $etiquetasTipo[$mov["tipo"]][0]; ?>
+                      <span class="badge <?php echo e($etiquetasTipo[$mov["tipo"]][1]); ?>">
+                          <?php echo e($etiquetasTipo[$mov["tipo"]][0]); ?>
                       </span>
                   </td>
-                  <td><?php echo $mov["cantidad_anterior"]; ?> &rarr; <?php echo $mov["cantidad_nueva"]; ?></td>
-                  <td><?php echo $mov["cantidad_nueva"]; ?></td>
-                  <td><?php echo $mov["usuario"] ? htmlspecialchars($mov["usuario"]) : "-"; ?></td>
+                  <td><?php echo e($mov["cantidad_anterior"]); ?> &rarr; <?php echo e($mov["cantidad_nueva"]); ?></td>
+                  <td><?php echo e($mov["cantidad_nueva"]); ?></td>
+                  <td><?php echo e($mov["usuario"] ? htmlspecialchars($mov["usuario"]) : "-"); ?></td>
                   <td><?php echo htmlspecialchars($mov["motivo"]); ?></td>
               </tr>
             <?php endforeach; ?>

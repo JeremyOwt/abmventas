@@ -58,21 +58,21 @@ include_once "header.php";
             <div class="row">
                 <div class="col-6 form-group">
                     <label for="txtNombre">Nombre:</label>
-                    <input type="text" required class="form-control" name="txtNombre" id="txtNombre" value="<?php echo $localidad->nombre; ?>">
+                    <input type="text" required class="form-control" name="txtNombre" id="txtNombre" value="<?php echo e($localidad->nombre); ?>">
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtCodPostal">Código postal:</label>
-                    <input type="text" class="form-control" name="txtCodPostal" id="txtCodPostal" value="<?php echo $localidad->cod_postal; ?>">
+                    <input type="text" class="form-control" name="txtCodPostal" id="txtCodPostal" value="<?php echo e($localidad->cod_postal); ?>">
                 </div>
                 <div class="col-6 form-group">
                     <label for="lstProvincia">Provincia:</label>
                     <select class="form-control" name="lstProvincia" id="lstProvincia" required>
-                        <option value="" disabled <?php echo !$localidad->fk_idprovincia ? "selected" : ""; ?>>Seleccionar</option>
+                        <option value="" disabled <?php echo e(!$localidad->fk_idprovincia ? "selected" : ""); ?>>Seleccionar</option>
                         <?php foreach ($aProvincias as $prov): ?>
                             <?php if ($localidad->fk_idprovincia == $prov->idprovincia): ?>
-                                <option selected value="<?php echo $prov->idprovincia; ?>"><?php echo $prov->nombre; ?></option>
+                                <option selected value="<?php echo e($prov->idprovincia); ?>"><?php echo e($prov->nombre); ?></option>
                             <?php else: ?>
-                                <option value="<?php echo $prov->idprovincia; ?>"><?php echo $prov->nombre; ?></option>
+                                <option value="<?php echo e($prov->idprovincia); ?>"><?php echo e($prov->nombre); ?></option>
                             <?php endif; ?>
                         <?php endforeach; ?>
                     </select>
