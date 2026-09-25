@@ -23,6 +23,9 @@ if($_POST){
         if(!$venta->fecha){
             $msg["texto"] = "Elegí una fecha y hora válidas para la venta.";
             $msg["codigo"] = "alert-danger";
+        } else if(!Cliente::perteneceAEmpresaActual($venta->fk_idcliente)){
+            $msg["texto"] = "Elegí un cliente válido.";
+            $msg["codigo"] = "alert-danger";
         } else if(isset($_GET["id"]) && $_GET["id"] > 0){
               //Actualizo una venta existente (solo fecha/cliente — los productos no se editan)
               $ventaExistente = new Venta();

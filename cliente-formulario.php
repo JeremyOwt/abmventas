@@ -1,4 +1,3 @@
-
 <?php
 
 include_once "app/Core/config.php";
@@ -45,11 +44,11 @@ if ($_POST) {
     }
 }
 
-if (isset($_GET["do"]) && $_GET["do"] == "buscarLocalidad" && $_GET["id"] && $_GET["id"] > 0) {
-    $idProvincia = $_GET["id"];
+if (($_GET["do"] ?? "") === "buscarLocalidad") {
+    $idProvincia = intval($_GET["id"] ?? 0);
     $localidad = new Localidad();
-    $aLocalidad = $localidad->obtenerPorProvincia($idProvincia);
-    echo json_encode($aLocalidad);
+    header("Content-Type: application/json");
+    echo json_encode($idProvincia > 0 ? $localidad->obtenerPorProvincia($idProvincia) : array());
     exit;
 }
 if (isset($_GET["id"]) && $_GET["id"] > 0) {
@@ -62,7 +61,7 @@ $aProvincias = $provincia->obtenerTodos();
 $aLocalidades = array();
 if ($cliente->fk_idprovincia) {
     $localidadBusqueda = new Localidad();
-    $aLocalidades = $localidadBusqueda->obtenerPorProvincia($cliente->fk_idprovincia) ?? array();
+    $aLocalidades = $localidadBusqueda->obtenerPorProvincia($cliente->fk_idprovincia);
 }
 
 include_once "header.php";
@@ -136,7 +135,7 @@ include_once "header.php";
                             <?php else: ?>
                             <option><?php echo e($i); ?></option>
                             <?php endif;?>
-                        <?php endfor;?> ?>
+                        <?php endfor;?>
                     </select>
                 </div>
             </div>
@@ -202,11 +201,16 @@ $(document).ready( function () {
                 async: true,
                 dataType: "json",
                 success: function (respuesta) {
-                    let resultado = "<option value='0' disabled selected>Seleccionar</option>";
-                    respuesta.forEach(function(valor, indice){
-                        resultado += `<option value="${valor.idlocalidad}">${valor.nombre}</option>`;
+                    // Opciones armadas como nodos (textContent), nunca concatenando HTML: el
+                    // nombre viene de la base y así no puede inyectar código en la página.
+                    const lista = document.getElementById("lstLocalidad");
+                    lista.innerHTML = "";
+                    const inicial = new Option("Seleccionar", "0", true, true);
+                    inicial.disabled = true;
+                    lista.add(inicial);
+                    (respuesta || []).forEach(function(valor){
+                        lista.add(new Option(valor.nombre, valor.idlocalidad));
                     });
-                  $("#lstLocalidad").empty().append(resultado);
                 }
             });
         }

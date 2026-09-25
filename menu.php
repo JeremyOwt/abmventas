@@ -37,9 +37,6 @@
     <div class="bg-white py-2 collapse-inner rounded">
       <a class="collapse-item" href="cliente-formulario.php">Nuevo cliente</a>
       <a class="collapse-item" href="cliente-listado.php">Listado de clientes</a>
-      <div class="collapse-divider"></div>
-      <a class="collapse-item" href="localidad-formulario.php">Nueva localidad</a>
-      <a class="collapse-item" href="localidad-listado.php">Listado de localidades</a>
     </div>
   </div>
 </li>
@@ -98,6 +95,12 @@
       <a class="collapse-item" href="usuario-listado.php">Listado de usuarios</a>
     </div>
   </div>
+</li>
+<li class="nav-item">
+  <a class="nav-link" href="empresa-datos.php">
+    <i class="fas fa-fw fa-store"></i>
+    <span>Datos del negocio</span>
+  </a>
 </li>
 <li class="nav-item">
   <a class="nav-link" href="empresa-plan.php">

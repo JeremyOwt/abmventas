@@ -156,6 +156,22 @@ class Cliente
         return $this;
     }
 
+    // true si el cliente existe y es de la empresa actual. Para validar ids de cliente que llegan
+    // desde un formulario (ej. la venta) antes de guardarlos.
+    public static function perteneceAEmpresaActual($idCliente)
+    {
+        $mysqli = obtenerConexion();
+        $idCliente = intval($idCliente);
+        $fkIdEmpresa = empresaActual();
+        $stmt = $mysqli->prepare("SELECT 1 FROM clientes WHERE idcliente = ? AND fk_idempresa = ?");
+        $stmt->bind_param("ii", $idCliente, $fkIdEmpresa);
+        $stmt->execute();
+        $existe = (bool)$stmt->get_result()->fetch_row();
+        $stmt->close();
+        $mysqli->close();
+        return $existe;
+    }
+
     public function obtenerTodos()
     {
         $mysqli = obtenerConexion();

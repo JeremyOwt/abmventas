@@ -11,10 +11,6 @@ return [
     "DB_PASS" => "",
     "DB_NAME" => "abmventas",
 
-    "NEGOCIO_NOMBRE" => "Mi Negocio",
-    "NEGOCIO_CUIT" => "",
-    "NEGOCIO_DOMICILIO" => "",
-
     // URLs públicas (accesibles desde internet, no localhost) de los webhooks.
     "MP_WEBHOOK_URL" => "",
     "WOOCOMMERCE_WEBHOOK_URL" => "",

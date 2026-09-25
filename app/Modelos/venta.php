@@ -77,13 +77,17 @@ class Venta {
         $costoEnvio = floatval($this->costo_envio);
         $impuestos = floatval($this->impuestos);
         $canal = $this->canal ?: "manual";
+        // INSERT ... SELECT desde clientes filtrando por empresa: si fk_idcliente es de otra
+        // empresa (id manipulado en el formulario), no se inserta nada. La FK de la base solo
+        // garantiza que el cliente exista, no que sea de esta empresa.
         $stmt = $mysqli->prepare(
-            "INSERT INTO ventas (fk_idempresa, fk_idcliente, canal, id_externo, fecha, total, costo_envio, impuestos) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO ventas (fk_idempresa, fk_idcliente, canal, id_externo, fecha, total, costo_envio, impuestos)
+             SELECT ?, idcliente, ?, ?, ?, ?, ?, ? FROM clientes WHERE idcliente = ? AND fk_idempresa = ?"
         );
-        $stmt->bind_param("iisssddd", $fkIdEmpresa, $fkIdCliente, $canal, $this->id_externo, $this->fecha, $total, $costoEnvio, $impuestos);
-        $exito = $stmt->execute();
+        $stmt->bind_param("isssdddii", $fkIdEmpresa, $canal, $this->id_externo, $this->fecha, $total, $costoEnvio, $impuestos, $fkIdCliente, $fkIdEmpresa);
+        $exito = $stmt->execute() && $stmt->affected_rows === 1;
         if (!$exito) {
-            error_log("Error al insertar venta: " . $stmt->error);
+            error_log("Error al insertar venta (o cliente $fkIdCliente ajeno a la empresa $fkIdEmpresa): " . $stmt->error);
         }
         $this->idventa = $mysqli->insert_id;
         $stmt->close();
@@ -117,10 +121,13 @@ class Venta {
         $impuestos = floatval($this->impuestos);
         $idventa = intval($this->idventa);
         $fkIdEmpresa = empresaActual();
+        // El EXISTS evita reasignar la venta a un cliente de otra empresa (mismo motivo que insertar()).
         $stmt = $mysqli->prepare(
-            "UPDATE ventas SET fk_idcliente = ?, fecha = ?, costo_envio = ?, impuestos = ? WHERE idventa = ? AND fk_idempresa = ?"
+            "UPDATE ventas SET fk_idcliente = ?, fecha = ?, costo_envio = ?, impuestos = ?
+             WHERE idventa = ? AND fk_idempresa = ?
+               AND EXISTS (SELECT 1 FROM clientes WHERE idcliente = ? AND fk_idempresa = ?)"
         );
-        $stmt->bind_param("isddii", $fkIdCliente, $this->fecha, $costoEnvio, $impuestos, $idventa, $fkIdEmpresa);
+        $stmt->bind_param("isddiiii", $fkIdCliente, $this->fecha, $costoEnvio, $impuestos, $idventa, $fkIdEmpresa, $fkIdCliente, $fkIdEmpresa);
         $exito = $stmt->execute();
         if (!$exito) {
             error_log("Error al actualizar venta: " . $stmt->error);

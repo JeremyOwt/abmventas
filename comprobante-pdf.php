@@ -3,11 +3,12 @@
 include_once "app/Core/config.php";
 requerirLogin();
 include_once "app/Modelos/venta.php";
+include_once "app/Modelos/empresa.php";
 require_once "vendor/autoload.php";
 
 // mpdf 8.x emite avisos "deprecated" internos bajo PHP 8.2 (strpos/preg_split con null).
-// Con display_errors activo (config.php lo prende globalmente) esos avisos se imprimen
-// como HTML antes del PDF y corrompen la salida binaria. Se silencian solo acá.
+// Con display_errors activo (APP_DEBUG en desarrollo) esos avisos se imprimen como HTML antes
+// del PDF y corrompen la salida binaria. Se silencian solo acá.
 ini_set('display_errors', '0');
 error_reporting(E_ALL & ~E_DEPRECATED);
 
@@ -24,6 +25,10 @@ $datos = $venta->obtenerParaComprobante($idVenta);
 if (!$datos) {
     die("No se encontró la venta solicitada.");
 }
+
+// Emisor = la empresa dueña de la venta (obtenerParaComprobante ya garantiza que la venta es de
+// la empresa actual). Nunca datos globales: cada empresa del SaaS emite a su propio nombre.
+$emisor = Empresa::obtenerActual();
 
 $fecha = date_create($datos["fecha"]);
 $numeroComprobante = str_pad($datos["idventa"], 8, "0", STR_PAD_LEFT);
@@ -55,9 +60,9 @@ $html = '
 </style>
 
 <div class="encabezado">
-    <h1>' . htmlspecialchars(Config::NEGOCIO_NOMBRE) . '</h1>
-    ' . (Config::NEGOCIO_CUIT ? '<p>CUIT: ' . htmlspecialchars(Config::NEGOCIO_CUIT) . '</p>' : '') . '
-    ' . (Config::NEGOCIO_DOMICILIO ? '<p>' . htmlspecialchars(Config::NEGOCIO_DOMICILIO) . '</p>' : '') . '
+    <h1>' . htmlspecialchars($emisor["razon_social"] ?? "") . '</h1>
+    ' . (!empty($emisor["cuit"]) ? '<p>CUIT: ' . htmlspecialchars($emisor["cuit"]) . '</p>' : '') . '
+    ' . (!empty($emisor["domicilio"]) ? '<p>' . htmlspecialchars($emisor["domicilio"]) . '</p>' : '') . '
     <h2>Comprobante de venta N° ' . $numeroComprobante . '</h2>
 </div>
 

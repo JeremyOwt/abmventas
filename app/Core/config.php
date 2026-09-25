@@ -3,8 +3,8 @@
 // variables de entorno con el mismo nombre (Docker/Render). Nada sensible vive en este archivo.
 if (!defined('SECRETOS_CARGADOS')) {
     $secretos = is_file(__DIR__ . '/secretos.php') ? require __DIR__ . '/secretos.php' : [];
-    $claves = ["APP_DEBUG", "DB_HOST", "DB_PORT", "DB_USER", "DB_PASS", "DB_NAME", "NEGOCIO_NOMBRE",
-        "NEGOCIO_CUIT", "NEGOCIO_DOMICILIO", "MP_WEBHOOK_URL", "WOOCOMMERCE_WEBHOOK_URL", "APP_ENCRYPTION_KEY"];
+    $claves = ["APP_DEBUG", "DB_HOST", "DB_PORT", "DB_USER", "DB_PASS", "DB_NAME",
+        "MP_WEBHOOK_URL", "WOOCOMMERCE_WEBHOOK_URL", "APP_ENCRYPTION_KEY"];
     foreach ($claves as $clave) {
         $deEntorno = getenv($clave);
         $valor = $deEntorno !== false ? $deEntorno : ($secretos[$clave] ?? "");
@@ -48,10 +48,8 @@ class Config {
     const BBDD_CLAVE = SECRETO_DB_PASS;
     const BBDD_NOMBRE = SECRETO_DB_NAME;
 
-    // Datos del negocio para los comprobantes en PDF (ver secretos.php).
-    const NEGOCIO_NOMBRE = SECRETO_NEGOCIO_NOMBRE;
-    const NEGOCIO_CUIT = SECRETO_NEGOCIO_CUIT;
-    const NEGOCIO_DOMICILIO = SECRETO_NEGOCIO_DOMICILIO;
+    // Los datos del negocio para los comprobantes (razón social, CUIT, domicilio) NO van acá: son
+    // de cada empresa y se cargan en "Datos del negocio" (tabla empresas, ver Modelos/empresa.php).
 
     // Facturación electrónica AFIP (WSFEv1). Completar cuando exista certificado de homologación/producción.
     // Sin AFIP_CUIT ni AFIP_CERT_PATH configurados, AfipService rechaza cualquier intento de emisión.
