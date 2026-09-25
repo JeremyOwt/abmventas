@@ -5,3 +5,14 @@ app/Core/secretos.php
 storage/uploads/*
 !storage/uploads/.gitkeep
 !storage/uploads/.htaccess
+
+# Dependencias PHP: las instala Composer (composer install) a partir de composer.lock.
+# Las librerías de frontend de la plantilla (Bootstrap, jQuery, etc.) también viven en vendor/
+# pero NO las maneja Composer, así que se siguen versionando.
+/vendor/*
+!/vendor/bootstrap/
+!/vendor/chart.js/
+!/vendor/datatables/
+!/vendor/fontawesome-free/
+!/vendor/jquery/
+!/vendor/jquery-easing/

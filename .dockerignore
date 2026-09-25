@@ -4,3 +4,13 @@ app/Core/secretos.php
 storage/uploads/*
 !storage/uploads/.gitkeep
 !storage/uploads/.htaccess
+
+# Dependencias de Composer: las instala el Dockerfile desde composer.lock (no se copian las locales).
+vendor/autoload.php
+vendor/bin
+vendor/composer
+vendor/mpdf
+vendor/myclabs
+vendor/paragonie
+vendor/psr
+vendor/setasign
