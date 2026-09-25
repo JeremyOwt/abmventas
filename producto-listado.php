@@ -19,10 +19,13 @@ if ($_POST) {
         $productoEliminar->idproducto = intval($_POST["btnBorrarProducto"] ?? 0);
         $productoEliminar->obtenerPorId();
         $imagenProducto = $productoEliminar->imagen;
-        $productoEliminar->eliminar();
-        if ($imagenProducto != "" && file_exists("storage/uploads/$imagenProducto")) {
-            unlink("storage/uploads/$imagenProducto");
+        $resultado = $productoEliminar->eliminar();
+        // La imagen se borra SOLO si el producto se borró de verdad (antes se borraba siempre, y un
+        // producto con ventas quedaba sin foto).
+        if ($resultado === "eliminado" && $imagenProducto != "" && file_exists("storage/uploads/" . basename($imagenProducto))) {
+            unlink("storage/uploads/" . basename($imagenProducto));
         }
+        setFlash(mensajeEliminarProducto($resultado), $resultado === "eliminado" ? "success" : "danger");
         header("Location: producto-listado.php");
         exit;
     }

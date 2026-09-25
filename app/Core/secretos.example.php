@@ -18,4 +18,7 @@ return [
     // 64 caracteres hex (AES-256). Generar con: php -r "echo bin2hex(random_bytes(32));"
     // Si se pierde o se cambia, hay que volver a cargar todas las credenciales de integraciones.
     "APP_ENCRYPTION_KEY" => "",
+
+    // Correo de soporte para pedidos de cambio de plan (vacío = no se muestra el botón).
+    "SOPORTE_EMAIL" => "",
 ];

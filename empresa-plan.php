@@ -6,17 +6,19 @@ include_once "app/Modelos/plan.php";
 
 $pg = "Mi plan";
 
-if ($_POST && isset($_POST["btnCambiarPlan"])) {
-    if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
-        die("Error de seguridad (CSRF).");
+// El admin NO puede cambiarse el plan desde acá: mientras no haya cobro de suscripciones, eso
+// era pasarse gratis a Premium. Los cambios los hace el dueño de la plataforma a mano (tabla
+// suscripciones); el admin solo puede pedir el upgrade por mail a soporte.
+include_once "app/Modelos/empresa.php";
+$empresaActual = Empresa::obtenerActual();
+
+function linkPedirUpgrade($nombrePlan, $empresa) {
+    if (Config::SOPORTE_EMAIL === "") {
+        return null;
     }
-    if (Plan::cambiarPlan($_POST["idplan"] ?? 0)) {
-        setFlash("Plan actualizado correctamente");
-    } else {
-        setFlash("No se pudo cambiar el plan", "danger");
-    }
-    header("Location: empresa-plan.php");
-    exit;
+    $asunto = "Pedido de cambio al plan " . $nombrePlan;
+    $cuerpo = "Hola, quiero pasar al plan " . $nombrePlan . ".\n\nNegocio: " . ($empresa["razon_social"] ?? "") . "\nEmpresa N° " . ($empresa["idempresa"] ?? "");
+    return "mailto:" . Config::SOPORTE_EMAIL . "?subject=" . rawurlencode($asunto) . "&body=" . rawurlencode($cuerpo);
 }
 
 $planActual = Plan::obtenerActual();
@@ -76,12 +78,8 @@ include_once("header.php");
                   </ul>
                   <?php if ($planActual && $planActual["idplan"] == $plan["idplan"]): ?>
                     <span class="badge badge-primary">Plan actual</span>
-                  <?php else: ?>
-                    <form method="POST">
-                      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(obtenerCsrfToken()); ?>">
-                      <input type="hidden" name="idplan" value="<?php echo e($plan["idplan"]); ?>">
-                      <button type="submit" name="btnCambiarPlan" class="btn btn-outline-primary btn-sm btn-block">Cambiar a este plan</button>
-                    </form>
+                  <?php elseif ($linkUpgrade = linkPedirUpgrade($plan["nombre"], $empresaActual)): ?>
+                    <a href="<?php echo e($linkUpgrade); ?>" class="btn btn-outline-primary btn-sm btn-block">Pedir cambio a este plan</a>
                   <?php endif; ?>
                 </div>
               </div>
@@ -90,7 +88,8 @@ include_once("header.php");
           </div>
 
           <p class="text-muted small">
-            El cambio de plan es manual por ahora — todavía no hay cobro automático de suscripción.
+            Para cambiar de plan <?php echo Config::SOPORTE_EMAIL !== "" ? "tocá \"Pedir cambio\" en el plan que quieras y" : ""; ?>
+            escribinos<?php echo Config::SOPORTE_EMAIL !== "" ? " a " . e(Config::SOPORTE_EMAIL) : " a soporte"; ?>: lo activamos a mano mientras no haya cobro automático de suscripción.
           </p>
 
         </div>

@@ -4,7 +4,7 @@
 if (!defined('SECRETOS_CARGADOS')) {
     $secretos = is_file(__DIR__ . '/secretos.php') ? require __DIR__ . '/secretos.php' : [];
     $claves = ["APP_DEBUG", "DB_HOST", "DB_PORT", "DB_USER", "DB_PASS", "DB_NAME",
-        "MP_WEBHOOK_URL", "WOOCOMMERCE_WEBHOOK_URL", "APP_ENCRYPTION_KEY"];
+        "MP_WEBHOOK_URL", "WOOCOMMERCE_WEBHOOK_URL", "APP_ENCRYPTION_KEY", "SOPORTE_EMAIL"];
     foreach ($claves as $clave) {
         $deEntorno = getenv($clave);
         $valor = $deEntorno !== false ? $deEntorno : ($secretos[$clave] ?? "");
@@ -73,6 +73,9 @@ class Config {
     // Si se pierde o se cambia, hay que volver a cargar todas las credenciales — no hay forma de
     // recuperarlas. Viene de secretos.php / variable de entorno APP_ENCRYPTION_KEY.
     const APP_ENCRYPTION_KEY = SECRETO_APP_ENCRYPTION_KEY;
+
+    // Correo al que los admins piden cambios de plan (ver empresa-plan.php). Vacío = sin botón.
+    const SOPORTE_EMAIL = SECRETO_SOPORTE_EMAIL;
 }
 
 // Escapa cualquier valor antes de imprimirlo en HTML (texto o atributo). Todo dato que venga de

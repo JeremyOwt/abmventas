@@ -270,7 +270,7 @@ class Venta {
         $fkIdEmpresa = empresaActual();
         $stmt = $mysqli->prepare(
             "SELECT
-                V.idventa, V.fecha, V.total,
+                V.idventa, V.fecha, V.total, V.estado,
                 C.nombre AS cliente, C.cuit AS cliente_cuit, C.correo AS cliente_correo
              FROM ventas V
              INNER JOIN clientes C ON C.idcliente = V.fk_idcliente

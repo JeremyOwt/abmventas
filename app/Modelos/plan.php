@@ -36,19 +36,9 @@ class Plan {
         return $aResultado;
     }
 
-    // Cambia el plan de la empresa actual. No mueve dinero — es la asignación manual de un
-    // admin hasta que exista un checkout de suscripción real.
-    public static function cambiarPlan($idPlan) {
-        $mysqli = obtenerConexion();
-        $fkIdEmpresa = empresaActual();
-        $idPlan = intval($idPlan);
-        $stmt = $mysqli->prepare("UPDATE suscripciones SET fk_idplan = ? WHERE fk_idempresa = ?");
-        $stmt->bind_param("ii", $idPlan, $fkIdEmpresa);
-        $exito = $stmt->execute();
-        $stmt->close();
-        $mysqli->close();
-        return $exito;
-    }
+    // No hay cambiarPlan(): el admin de una empresa no puede cambiarse el plan (sería pasarse
+    // gratis a Premium). Mientras no exista cobro de suscripciones, el dueño de la plataforma
+    // cambia el plan a mano en la tabla suscripciones.
 
     // Las tres funciones de abajo devuelven ['alcanzado' => bool, 'usado' => int, 'limite' => int|null]
     // — se usan tanto para bloquear en el servidor como para mostrar el uso en el dashboard.

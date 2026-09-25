@@ -1,5 +1,16 @@
 <?php
 require_once __DIR__ . '/../Core/conexion.php';
+// Texto para el usuario según el resultado de Producto::eliminar().
+function mensajeEliminarProducto($resultado) {
+    if ($resultado === "eliminado") {
+        return "Producto eliminado correctamente.";
+    }
+    if ($resultado === "con_ventas") {
+        return "No se puede eliminar: el producto tiene ventas registradas. Podés dejarlo sin stock.";
+    }
+    return "No se pudo eliminar el producto. Intentá de nuevo.";
+}
+
 class Producto {
     private $idproducto;
     private $fk_idempresa;
@@ -159,17 +170,50 @@ class Producto {
         return $exito;
     }
 
+    // Devuelve "eliminado", "con_ventas" (no se borra: las ventas tienen que seguir apuntando a su
+    // producto) o "error". Un producto sin ventas se borra junto con su historial de movimientos
+    // de stock — casi todo producto tiene al menos el movimiento de "Alta de producto", y la FK
+    // (RESTRICT) impedía borrar cualquiera, incluso uno recién creado por error.
     public function eliminar(){
         $mysqli = obtenerConexion();
         $idproducto = intval($this->idproducto);
         $fkIdEmpresa = empresaActual();
-        $stmt = $mysqli->prepare("DELETE FROM productos WHERE idproducto = ? AND fk_idempresa = ?");
+
+        $stmt = $mysqli->prepare(
+            "SELECT COUNT(*) AS ventas FROM detalle_venta D
+             INNER JOIN productos P ON P.idproducto = D.fk_idproducto
+             WHERE D.fk_idproducto = ? AND P.fk_idempresa = ?"
+        );
         $stmt->bind_param("ii", $idproducto, $fkIdEmpresa);
-        if (!$stmt->execute()) {
-            error_log("Error al eliminar producto: " . $stmt->error);
-        }
+        $stmt->execute();
+        $tieneVentas = intval($stmt->get_result()->fetch_assoc()["ventas"]) > 0;
         $stmt->close();
+        if ($tieneVentas) {
+            $mysqli->close();
+            return "con_ventas";
+        }
+
+        $mysqli->begin_transaction();
+        $stmt = $mysqli->prepare("DELETE FROM movimientos_stock WHERE fk_idproducto = ? AND fk_idempresa = ?");
+        $stmt->bind_param("ii", $idproducto, $fkIdEmpresa);
+        $exito = $stmt->execute();
+        $stmt->close();
+        if ($exito) {
+            $stmt = $mysqli->prepare("DELETE FROM productos WHERE idproducto = ? AND fk_idempresa = ?");
+            $stmt->bind_param("ii", $idproducto, $fkIdEmpresa);
+            $exito = $stmt->execute() && $stmt->affected_rows === 1;
+            if (!$exito) {
+                error_log("Error al eliminar producto $idproducto: " . $stmt->error);
+            }
+            $stmt->close();
+        }
+        if ($exito) {
+            $mysqli->commit();
+        } else {
+            $mysqli->rollback();
+        }
         $mysqli->close();
+        return $exito ? "eliminado" : "error";
     }
 
     public function obtenerPorId(){

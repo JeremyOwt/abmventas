@@ -41,6 +41,23 @@
       </div>
     </div>
   </form>
+  <script>
+  // Evita envíos dobles (doble clic en Guardar mientras el servidor todavía está procesando):
+  // el segundo envío del mismo formulario se ignora. Se escucha en document para correr después
+  // de los onclick="return confirm(...)": si el usuario canceló, el envío ya viene prevenido.
+  document.addEventListener("submit", function (e) {
+    var formulario = e.target;
+    if (e.defaultPrevented) { return; }
+    if (formulario.dataset.enviando === "1") { e.preventDefault(); return; }
+    formulario.dataset.enviando = "1";
+    // Por si la respuesta no navega (ej. descarga de un archivo), se libera al rato.
+    setTimeout(function () { delete formulario.dataset.enviando; }, 8000);
+  });
+  // Al volver con el botón "atrás" el navegador puede restaurar la página tal cual quedó.
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll("form[data-enviando]").forEach(function (f) { delete f.dataset.enviando; });
+  });
+  </script>
 </body>
 
 </html>

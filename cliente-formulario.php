@@ -21,13 +21,16 @@ if ($_POST) {
         if (isset($_GET["id"]) && $_GET["id"] > 0) {
             //Actualizo un cliente existente
             $cliente->actualizar();
-            $msg["texto"] = "Cliente actualizado correctamente";
+            setFlash("Cliente actualizado correctamente");
         } else {
             //Es nuevo
             $cliente->insertar();
-            $msg["texto"] = "Cliente creado correctamente";
+            setFlash("Cliente creado correctamente");
         }
-        $msg["codigo"] = "alert-success";
+        // Redirigir después de guardar (patrón POST/Redirect/GET): si la página quedaba
+        // mostrando el formulario enviado, volver a tocar Guardar o F5 creaba un cliente duplicado.
+        header("Location: cliente-formulario.php?id=" . intval($cliente->idcliente));
+        exit;
 
     } else if (isset($_POST["btnBorrar"])) {
         //Si existen ventas asociadas al cliente que se intenta eliminar, muestra mensaje de alerta

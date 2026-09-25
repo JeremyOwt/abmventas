@@ -35,8 +35,9 @@ if($_POST){
                   $msg["texto"] = "Esta venta está anulada, no se puede editar.";
                   $msg["codigo"] = "alert-danger";
               } else if($venta->actualizar()){
-                  $msg["texto"] = "Venta actualizada correctamente";
-                  $msg["codigo"] = "alert-success";
+                  setFlash("Venta actualizada correctamente");
+                  header("Location: venta-formulario.php?id=" . intval($_GET["id"]));
+                  exit;
               } else {
                   $msg["texto"] = "No se pudo actualizar la venta. Intentá de nuevo.";
                   $msg["codigo"] = "alert-danger";
@@ -111,14 +112,18 @@ if($_POST){
                 }
                 if ($exito) {
                     $mysqli->commit();
-                    $msg["texto"] = "Venta registrada correctamente";
-                    $msg["codigo"] = "alert-success";
-                } else {
-                    $mysqli->rollback();
-                    $msg["texto"] = "No se pudo registrar la venta (puede que el stock haya cambiado justo ahora). No se descontó nada.";
-                    $msg["codigo"] = "alert-danger";
+                    $mysqli->close();
+                    // Redirigir a la venta creada (POST/Redirect/GET): antes la página quedaba
+                    // sobre el POST, y un F5 o un segundo Guardar registraba la venta de nuevo y
+                    // descontaba el stock dos veces.
+                    setFlash("Venta registrada correctamente");
+                    header("Location: venta-formulario.php?id=" . intval($venta->idventa));
+                    exit;
                 }
+                $mysqli->rollback();
                 $mysqli->close();
+                $msg["texto"] = "No se pudo registrar la venta (puede que el stock haya cambiado justo ahora). No se descontó nada.";
+                $msg["codigo"] = "alert-danger";
             }
         }
     } else if(isset($_POST["btnBorrar"])){
@@ -200,7 +205,7 @@ include_once("header.php");
             <div class="row">
                 <div class="col-12">
                     <div class="alert alert-secondary" role="alert">
-                        <i class="fas fa-ban"></i> Esta venta está <strong>anulada</strong><?php echo e($venta->motivo_anulacion ? " (" . htmlspecialchars($venta->motivo_anulacion) . ")" : ""); ?>. Ya no se puede editar; el stock fue repuesto.
+                        <i class="fas fa-ban"></i> Esta venta está <strong>anulada</strong><?php echo e($venta->motivo_anulacion ? " (" . $venta->motivo_anulacion . ")" : ""); ?>. Ya no se puede editar; el stock fue repuesto.
                     </div>
                 </div>
             </div>
@@ -381,12 +386,15 @@ function fFormatoMoneda(valor){
     return Intl.NumberFormat("es-AR", {style: 'currency', currency: 'ARS'}).format(valor);
 }
 
-function fOpcionesProducto(){
-    let html = '<option value="" disabled selected>Seleccionar</option>';
+// Llena el <select> de productos creando nodos (new Option usa texto plano): el nombre del
+// producto viene de la base y concatenarlo como HTML permitía inyectar código en la página.
+function fCargarOpcionesProducto(select){
+    const inicial = new Option("Seleccionar", "", true, true);
+    inicial.disabled = true;
+    select.add(inicial);
     productosDisponibles.forEach(function(p){
-        html += '<option value="' + p.id + '">' + p.nombre + '</option>';
+        select.add(new Option(p.nombre, p.id));
     });
-    return html;
 }
 
 function fRecalcularFila(fila){
@@ -429,11 +437,12 @@ function fProductoCambiado(e){
 function fNuevaFila(){
     const fila = document.createElement('tr');
     fila.innerHTML =
-        '<td><select class="form-control lstProductoLinea" name="producto[]" required>' + fOpcionesProducto() + '</select></td>' +
+        '<td><select class="form-control lstProductoLinea" name="producto[]" required></select></td>' +
         '<td><input type="number" class="form-control txtCantidadLinea" name="cantidad[]" min="1" value="1" required></td>' +
         '<td><input type="text" class="form-control txtPrecioLinea" value="$ 0,00" disabled></td>' +
         '<td><input type="text" class="form-control txtSubtotalLinea" value="$ 0,00" disabled></td>' +
         '<td><button type="button" class="btn btn-outline-danger btn-sm btnQuitarLinea">&times;</button></td>';
+    fCargarOpcionesProducto(fila.querySelector('.lstProductoLinea'));
     document.getElementById('cuerpoCarrito').appendChild(fila);
     fila.querySelector('.lstProductoLinea').addEventListener('change', fProductoCambiado);
     fila.querySelector('.txtCantidadLinea').addEventListener('input', function(e){ fRecalcularFila(e.target.closest('tr')); });

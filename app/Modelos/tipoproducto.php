@@ -1,5 +1,23 @@
 <?php
 require_once __DIR__ . '/../Core/conexion.php';
+// true si el tipo de producto existe y es de la empresa actual. Para validar el id que llega del
+// formulario de producto: sin esto se podía asociar un producto a un tipo de otra empresa.
+function tipoProductoValido($idTipoProducto) {
+    $idTipoProducto = intval($idTipoProducto);
+    if ($idTipoProducto <= 0) {
+        return false;
+    }
+    $mysqli = obtenerConexion();
+    $fkIdEmpresa = empresaActual();
+    $stmt = $mysqli->prepare("SELECT 1 FROM tipo_productos WHERE idtipoproducto = ? AND fk_idempresa = ?");
+    $stmt->bind_param("ii", $idTipoProducto, $fkIdEmpresa);
+    $stmt->execute();
+    $existe = (bool)$stmt->get_result()->fetch_row();
+    $stmt->close();
+    $mysqli->close();
+    return $existe;
+}
+
 class TipoProducto {
     private $idtipoproducto;
     private $nombre;

@@ -23,9 +23,35 @@ if (!$datosVenta) {
 $credencialesMp = IntegracionEmpresa::obtenerMercadoPago(empresaActual());
 $accessToken = $credencialesMp["access_token"] ?? "";
 
+// ¿Se puede generar un link nuevo para esta venta? Devuelve null si sí, o el motivo si no.
+// Se usa tanto para mostrar/ocultar el botón como para rechazar el POST en el servidor (el botón
+// oculto no alcanza: un POST armado a mano generaría links igual).
+function motivoNoGenerarLink($datosVenta, $pago) {
+    if ($datosVenta["estado"] === "anulada") {
+        return "Esta venta está anulada: no se puede cobrar.";
+    }
+    if ($pago && $pago->estado === "aprobado") {
+        return "Esta venta ya está pagada.";
+    }
+    if ($pago && $pago->estado === "pendiente" && $pago->init_point) {
+        return "Ya hay un link de pago vigente para esta venta.";
+    }
+    // Sin pago previo, o el último fue error / rechazado / cancelado: se puede reintentar.
+    return null;
+}
+
+$pago = (new PagoMercadoPago())->obtenerPorVenta($idVenta);
+
 if ($_POST && isset($_POST["btnGenerarLink"])) {
     if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
         die("Error de seguridad (CSRF).");
+    }
+
+    $motivo = motivoNoGenerarLink($datosVenta, $pago);
+    if ($motivo !== null) {
+        setFlash($motivo, "danger");
+        header("Location: mercadopago-pagar.php?idventa=$idVenta");
+        exit;
     }
 
     $pago = new PagoMercadoPago();
@@ -55,7 +81,6 @@ if ($_POST && isset($_POST["btnGenerarLink"])) {
     exit;
 }
 
-$pago = (new PagoMercadoPago())->obtenerPorVenta($idVenta);
 
 include_once "header.php";
 ?>
@@ -96,7 +121,7 @@ include_once "header.php";
                         <?php echo e(ucfirst($pago->estado)); ?>
                       </span>
                     </p>
-                    <?php if ($pago->init_point): ?>
+                    <?php if ($pago->init_point && $pago->estado === "pendiente"): ?>
                       <p>
                         <a href="<?php echo htmlspecialchars($pago->init_point); ?>" target="_blank" class="btn btn-primary">
                           <i class="fas fa-external-link-alt"></i> Abrir link de pago
@@ -106,12 +131,15 @@ include_once "header.php";
                     <?php if ($pago->detalle_error): ?>
                       <div class="alert alert-danger"><?php echo htmlspecialchars($pago->detalle_error); ?></div>
                     <?php endif; ?>
-                  <?php else: ?>
+                  <?php endif; ?>
+
+                  <?php $motivoNoLink = motivoNoGenerarLink($datosVenta, $pago); ?>
+                  <?php if ($motivoNoLink === null): ?>
                     <hr>
-                    <form method="POST">
-                      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(obtenerCsrfToken()); ?>">
-                      <button type="submit" name="btnGenerarLink" class="btn btn-primary">Generar link de pago</button>
-                    </form>
+                    <?php /* Sin <form> propio: header.php ya envuelve la página en un form POST con el token CSRF (un form anidado el navegador lo ignora). */ ?>
+                    <button type="submit" name="btnGenerarLink" class="btn btn-primary"><?php echo $pago ? "Generar un link nuevo" : "Generar link de pago"; ?></button>
+                  <?php elseif ($datosVenta["estado"] === "anulada"): ?>
+                    <div class="alert alert-secondary mt-3"><?php echo e($motivoNoLink); ?></div>
                   <?php endif; ?>
 
                   <a href="venta-listado.php" class="btn btn-secondary mt-3">Volver al listado de ventas</a>

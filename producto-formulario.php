@@ -29,14 +29,23 @@ if ($_POST) {
         } elseif (floatval(str_replace(",", ".", $_POST["txtPrecio"] ?? 0)) < 0) {
             $msg["texto"] = "El precio no puede ser negativo.";
             $msg["codigo"] = "alert-danger";
+        } elseif (floatval(str_replace(",", ".", $_POST["txtCosto"] ?? 0)) < 0 || intval($_POST["txtStockMinimo"] ?? 0) < 0) {
+            $msg["texto"] = "El costo y el stock mínimo no pueden ser negativos.";
+            $msg["codigo"] = "alert-danger";
+        } elseif (!tipoProductoValido($producto->fk_idtipoproducto)) {
+            // El tipo viene del formulario: se verifica que exista y sea de esta empresa.
+            $msg["texto"] = "Elegí un tipo de producto válido.";
+            $msg["codigo"] = "alert-danger";
         } elseif ($esNuevoProducto && $limiteProductos["alcanzado"]) {
             $msg["texto"] = "Llegaste al límite de productos de tu plan ({$limiteProductos['limite']}). Para cargar más, pedí un upgrade.";
             $msg["codigo"] = "alert-danger";
         }
 
         $nombreImagen = "";
-        //Almacenamos la imagen en el servidor
-        if ($_FILES["imagen"]["error"] === UPLOAD_ERR_OK) {
+        $errorSubida = $_FILES["imagen"]["error"] ?? UPLOAD_ERR_NO_FILE;
+        //Almacenamos la imagen en el servidor — solo si el resto del formulario es válido; antes se
+        //subía igual aunque fallara una validación y el archivo quedaba huérfano en storage/uploads.
+        if ($errorSubida === UPLOAD_ERR_OK && !isset($msg)) {
             $archivoTmp = $_FILES["imagen"]["tmp_name"];
             $nombreArchivo = $_FILES["imagen"]["name"];
             $extension = strtolower(pathinfo($nombreArchivo, PATHINFO_EXTENSION));
@@ -67,7 +76,7 @@ if ($_POST) {
             $imagenAnterior = $productoAnt->imagen;
 
             //Si es una actualizacion y se sube una imagen, elimina la anterior
-            if ($_FILES["imagen"]["error"] === UPLOAD_ERR_OK && !isset($msg)) {
+            if ($errorSubida === UPLOAD_ERR_OK && !isset($msg)) {
                 if ($imagenAnterior != "") {
                     if(file_exists("storage/uploads/$imagenAnterior"))
                         unlink("storage/uploads/$imagenAnterior");
@@ -91,8 +100,9 @@ if ($_POST) {
                         $_SESSION["idusuario"] ?? null
                     );
                 }
-                $msg["texto"] = "Producto actualizado correctamente";
-                $msg["codigo"] = "alert-success";
+                setFlash("Producto actualizado correctamente");
+                header("Location: producto-formulario.php?id=" . intval($producto->idproducto));
+                exit;
             }
         } else {
             //Es nuevo
@@ -109,14 +119,24 @@ if ($_POST) {
                         $_SESSION["idusuario"] ?? null
                     );
                 }
-                $msg["texto"] = "Producto creado correctamente";
-                $msg["codigo"] = "alert-success";
+                // Redirigir después de crear (POST/Redirect/GET): si no, F5 o un segundo Guardar
+                // creaba el producto duplicado.
+                setFlash("Producto creado correctamente");
+                header("Location: producto-formulario.php?id=" . intval($producto->idproducto));
+                exit;
             }
         }
     } else if (isset($_POST["btnBorrar"])) {
-        $producto->eliminar();
-        setFlash("Producto eliminado correctamente");
-        header("Location: producto-listado.php");
+        $productoEliminar = new Producto();
+        $productoEliminar->idproducto = intval($_GET["id"] ?? 0);
+        $productoEliminar->obtenerPorId();
+        $imagenProducto = $productoEliminar->imagen;
+        $resultado = $productoEliminar->eliminar();
+        if ($resultado === "eliminado" && $imagenProducto != "" && file_exists("storage/uploads/" . basename($imagenProducto))) {
+            unlink("storage/uploads/" . basename($imagenProducto));
+        }
+        setFlash(mensajeEliminarProducto($resultado), $resultado === "eliminado" ? "success" : "danger");
+        header("Location: " . ($resultado === "eliminado" ? "producto-listado.php" : "producto-formulario.php?id=" . intval($productoEliminar->idproducto)));
         exit;
     }
 }
