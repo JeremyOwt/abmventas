@@ -57,8 +57,6 @@ if (isset($_POST["btnCerrar"])){
 </head>
 
 <body id="page-top">
-<form action="" method="POST" enctype="multipart/form-data">
-  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(obtenerCsrfToken()); ?>">
 
   <!-- Page Wrapper -->
   <div id="wrapper">

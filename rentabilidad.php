@@ -33,14 +33,13 @@ include_once("header.php");
 
           <div class="row mb-4">
             <div class="col-12">
-              <!-- Sin <form>: ver el comentario equivalente en movimiento-listado.php (form anidado). -->
-              <div class="form-inline">
+              <form method="GET" class="form-inline">
                 <label class="mr-2" for="desde">Desde:</label>
                 <input type="date" class="form-control mr-3" name="desde" id="desde" value="<?php echo htmlspecialchars($fechaDesde); ?>">
                 <label class="mr-2" for="hasta">Hasta:</label>
                 <input type="date" class="form-control mr-3" name="hasta" id="hasta" value="<?php echo htmlspecialchars($fechaHasta); ?>">
-                <button type="button" class="btn btn-primary" onclick="location.href = 'rentabilidad.php?desde=' + encodeURIComponent(document.getElementById('desde').value) + '&hasta=' + encodeURIComponent(document.getElementById('hasta').value)">Filtrar</button>
-              </div>
+                <button type="submit" class="btn btn-primary">Filtrar</button>
+              </form>
             </div>
           </div>
 

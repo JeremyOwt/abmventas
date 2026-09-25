@@ -87,6 +87,8 @@ include_once "header.php";
 
         <!-- Begin Page Content -->
         <div class="container-fluid">
+          <form method="POST" action="" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="<?php echo e(obtenerCsrfToken()); ?>">
 
           <h1 class="h3 mb-4 text-gray-800">Cobrar con Mercado Pago - Venta #<?php echo e($idVenta); ?></h1>
 
@@ -136,7 +138,6 @@ include_once "header.php";
                   <?php $motivoNoLink = motivoNoGenerarLink($datosVenta, $pago); ?>
                   <?php if ($motivoNoLink === null): ?>
                     <hr>
-                    <?php /* Sin <form> propio: header.php ya envuelve la página en un form POST con el token CSRF (un form anidado el navegador lo ignora). */ ?>
                     <button type="submit" name="btnGenerarLink" class="btn btn-primary"><?php echo $pago ? "Generar un link nuevo" : "Generar link de pago"; ?></button>
                   <?php elseif ($datosVenta["estado"] === "anulada"): ?>
                     <div class="alert alert-secondary mt-3"><?php echo e($motivoNoLink); ?></div>
@@ -147,6 +148,7 @@ include_once "header.php";
               </div>
             </div>
           </div>
+          </form>
 
         </div>
         <!-- /.container-fluid -->

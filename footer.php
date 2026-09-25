@@ -19,7 +19,6 @@
   <a class="scroll-to-top rounded" href="#page-top">
     <i class="fas fa-angle-up"></i>
   </a>
-  </form>
   <!-- Logout Modal-->
   <form action="" method="POST">
     <input type="hidden" name="csrf_token" value="<?php echo e(obtenerCsrfToken()); ?>">

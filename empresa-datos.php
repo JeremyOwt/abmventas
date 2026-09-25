@@ -37,6 +37,8 @@ include_once "header.php";
 ?>
         <!-- Begin Page Content -->
         <div class="container-fluid">
+          <form method="POST" action="" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="<?php echo e(obtenerCsrfToken()); ?>">
 
           <h1 class="h3 mb-2 text-gray-800">Datos del negocio</h1>
           <p class="mb-4 text-gray-600">Estos datos aparecen en el encabezado de los comprobantes PDF que emitís.</p>
@@ -68,6 +70,7 @@ include_once "header.php";
               </div>
             </div>
           </div>
+          </form>
 
         </div>
         <!-- /.container-fluid -->

@@ -71,6 +71,8 @@ include_once "header.php";
 ?>
         <!-- Begin Page Content -->
         <div class="container-fluid">
+          <form method="POST" action="" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="<?php echo e(obtenerCsrfToken()); ?>">
 
           <!-- Page Heading -->
           <h1 class="h3 mb-4 text-gray-800">Cliente</h1>
@@ -183,6 +185,7 @@ include_once "header.php";
                 </div>
             </div>
             </div>
+          </form>
 
         </div>
         <!-- /.container-fluid -->

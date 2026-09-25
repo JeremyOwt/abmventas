@@ -30,17 +30,15 @@ include_once "header.php";
 
           <div class="row mb-3">
             <div class="col-12">
-              <!-- Sin <form>: header.php ya envuelve toda la página en un form y el navegador ignora
-                   un form anidado (el filtro terminaba enviándose como POST y no filtraba). -->
-              <div class="form-inline">
+              <form method="GET" class="form-inline">
                 <label for="idproducto" class="mr-2">Filtrar por producto:</label>
-                <select name="idproducto" id="idproducto" class="form-control mr-2" onchange="location.href = 'movimiento-listado.php' + (this.value !== '0' ? '?idproducto=' + encodeURIComponent(this.value) : '')">
+                <select name="idproducto" id="idproducto" class="form-control mr-2" onchange="this.form.submit()">
                     <option value="0">Todos los productos</option>
                     <?php foreach ($aProductos as $p): ?>
                         <option value="<?php echo e($p->idproducto); ?>" <?php echo e($idProductoFiltro == $p->idproducto ? "selected" : ""); ?>><?php echo e($p->nombre); ?></option>
                     <?php endforeach; ?>
                 </select>
-              </div>
+              </form>
             </div>
           </div>
 
