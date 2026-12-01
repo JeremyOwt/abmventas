@@ -7,7 +7,7 @@ include_once "app/Modelos/tipoproducto.php";
 include_once "app/Modelos/movimientostock.php";
 include_once "app/Modelos/plan.php";
 
-$pg = "Edición de producto";
+$pg = "Producto";
 
 $producto = new Producto();
 $producto->cargarFormulario($_REQUEST);
@@ -68,8 +68,45 @@ if ($_POST) {
                 }
                 $nombreRandom = bin2hex(random_bytes(16));
                 $nombreImagen = "$nombreRandom.$extension";
-                move_uploaded_file($archivoTmp, "storage/uploads/$nombreImagen");
+                // Se vuelve a dibujar la imagen con GD: lo que se guarda son solo los píxeles, así que
+                // cualquier código escondido dentro del archivo (imágenes "políglotas") se descarta.
+                $guardada = false;
+                if (function_exists("imagecreatefromstring") && $extension !== "gif") {
+                    $lienzo = @imagecreatefromstring((string)file_get_contents($archivoTmp));
+                    if ($lienzo === false) {
+                        $msg["texto"] = "El archivo no es una imagen válida.";
+                        $msg["codigo"] = "alert-danger";
+                        $nombreImagen = "";
+                    } else {
+                        $nombreImagen = "$nombreRandom.png";
+                        if ($extension === "jpg" || $extension === "jpeg") {
+                            $nombreImagen = "$nombreRandom.jpg";
+                            $guardada = imagejpeg($lienzo, "storage/uploads/$nombreImagen", 88);
+                        } elseif ($extension === "webp" && function_exists("imagewebp")) {
+                            $nombreImagen = "$nombreRandom.webp";
+                            $guardada = imagewebp($lienzo, "storage/uploads/$nombreImagen", 88);
+                        } else {
+                            imagesavealpha($lienzo, true);
+                            $guardada = imagepng($lienzo, "storage/uploads/$nombreImagen");
+                        }
+                        imagedestroy($lienzo);
+                    }
+                } else {
+                    $guardada = move_uploaded_file($archivoTmp, "storage/uploads/$nombreImagen");
+                }
+                if (!isset($msg) && !$guardada) {
+                    error_log("No se pudo guardar la imagen en storage/uploads (¿permisos de la carpeta?).");
+                    $nombreImagen = "";
+                    $msg["texto"] = "No se pudo guardar la imagen. Probá de nuevo; si sigue pasando, avisá a soporte.";
+                    $msg["codigo"] = "alert-danger";
+                }
             }
+        } elseif (in_array($errorSubida, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            $msg["texto"] = "La imagen no puede superar los 2MB.";
+            $msg["codigo"] = "alert-danger";
+        } elseif ($errorSubida !== UPLOAD_ERR_NO_FILE && $errorSubida !== UPLOAD_ERR_OK) {
+            $msg["texto"] = "No se pudo subir la imagen. Probá de nuevo.";
+            $msg["codigo"] = "alert-danger";
         }
 
         if (isset($_GET["id"]) && $_GET["id"] > 0) {
@@ -175,7 +212,9 @@ include_once "header.php";
                     <?php if (esAdministrador()): ?>
                     <a href="producto-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                     <button type="submit" class="btn btn-success mr-2" id="btnGuardar" name="btnGuardar">Guardar</button>
-                    <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar">Borrar</button>
+                    <?php if (intval($_GET["id"] ?? 0) > 0): ?>
+                    <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar" onclick="return confirm('¿Seguro que querés borrarlo? No se puede deshacer.');">Borrar</button>
+                    <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </div>
@@ -216,6 +255,15 @@ include_once "header.php";
                     <label for="txtPrecio">Precio:</label>
                     <input type="number" min="0" step="0.01" class="form-control" name="txtPrecio" id="txtPrecio" value="<?php echo e($producto->precio); ?>">
                 </div>
+                <div class="col-6 form-group">
+                    <label for="lstAlicuotaIva">IVA incluido en el precio:</label>
+                    <select class="form-control" name="lstAlicuotaIva" id="lstAlicuotaIva">
+                        <?php foreach (Producto::ALICUOTAS_IVA as $claveAlicuota => $porcentaje): ?>
+                        <option value="<?php echo e($claveAlicuota); ?>" <?php echo abs(floatval($producto->alicuota_iva ?? 21) - $porcentaje) < 0.001 ? "selected" : ""; ?>><?php echo e(str_replace(".", ",", $claveAlicuota)); ?>%</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="text-muted">El precio se carga final, con IVA. Solo importa si el negocio es Responsable Inscripto.</small>
+                </div>
                 <?php if (esAdministrador()): ?>
                 <div class="col-6 form-group">
                     <label for="txtCosto">Costo:</label>
@@ -251,6 +299,7 @@ include_once "header.php";
 
       </div>
       <!-- End of Main Content -->
+        <script src="https://cdn.ckeditor.com/ckeditor5/38.0.1/classic/ckeditor.js"></script>
         <script>
         ClassicEditor
             .create( document.querySelector( '#txtDescripcion' ) )

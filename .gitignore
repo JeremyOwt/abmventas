@@ -16,3 +16,12 @@ storage/uploads/*
 !/vendor/fontawesome-free/
 !/vendor/jquery/
 !/vendor/jquery-easing/
+
+# Certificados y claves de ARCA (nunca a git)
+*.key
+*.crt
+*.pem
+*.csr
+
+# Configuración local de herramientas (puede tener datos de tu PC)
+.claude/

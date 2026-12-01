@@ -3,7 +3,7 @@
 include_once "app/Core/config.php";
 requerirLogin();
 include_once "app/Modelos/tipoproducto.php";
-$pg = "Listado de tipo de productos";
+$pg = "Categorías";
 
 $tipoproducto = new Tipoproducto();
 $aTipoProductos = $tipoproducto->obtenerTodos();
@@ -15,7 +15,7 @@ include_once("header.php");
         <div class="container-fluid">
 
           <!-- Page Heading -->
-          <h1 class="h3 mb-4 text-gray-800">Listado de tipo de productos</h1>
+          <h1 class="h3 mb-4 text-gray-800">Categorías de productos</h1>
           <div class="row">
                 <div class="col-12 mb-3">
                     <?php if (esAdministrador()): ?>
@@ -23,11 +23,15 @@ include_once("header.php");
                     <?php endif; ?>
                 </div>
             </div>
-          <table class="table table-hover border">
+          <div class="table-responsive">
+          <table class="table table-hover border sv-datatable">
+            <thead>
             <tr>
                 <th>Nombre</th>
                 <th>Acciones</th>
             </tr>
+            </thead>
+            <tbody>
             <?php foreach ($aTipoProductos as $tipo): ?>
               <tr>
                   <td><?php echo e($tipo->nombre); ?></td>
@@ -36,7 +40,9 @@ include_once("header.php");
                   </td>
               </tr>
             <?php endforeach; ?>
+            </tbody>
           </table>
+          </div>
 
         </div>
         <!-- /.container-fluid -->

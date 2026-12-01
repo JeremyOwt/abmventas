@@ -3,7 +3,7 @@
 include_once "app/Core/config.php";
 requerirRol(["administrador"]);
 include_once "app/Modelos/usuario.php";
-$pg = "Listado de usuarios";
+$pg = "Usuarios";
 
 $entidadUsuario = new Usuario();
 $aUsuarios = $entidadUsuario->obtenerTodos();
@@ -20,7 +20,9 @@ include_once "header.php";
                     <a href="usuario-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                 </div>
             </div>
-          <table class="table table-hover border">
+          <div class="table-responsive">
+          <table class="table table-hover border sv-datatable">
+            <thead>
             <tr>
                 <th>Usuario</th>
                 <th>Nombre</th>
@@ -29,6 +31,8 @@ include_once "header.php";
                 <th>Rol</th>
                 <th>Acciones</th>
             </tr>
+            </thead>
+            <tbody>
             <?php foreach ($aUsuarios as $usuario): ?>
               <tr>
                   <td><?php echo e($usuario->usuario); ?></td>
@@ -45,7 +49,9 @@ include_once "header.php";
                   </td>
               </tr>
             <?php endforeach;?>
+            </tbody>
           </table>
+          </div>
         </div>
         <!-- /.container-fluid -->
 

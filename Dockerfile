@@ -24,6 +24,9 @@ COPY . /var/www/html/
 
 # Habilitar mod_rewrite y mod_headers
 RUN a2enmod rewrite headers
+# Que Apache respete el .htaccess de la raíz (bloquea app/, database/, archivos de configuración, etc.).
+RUN printf '%s\n' '<Directory /var/www/html>' '    AllowOverride All' '</Directory>' > /etc/apache2/conf-available/htaccess.conf \
+    && a2enconf htaccess
 
 # La imagen oficial trae AllowOverride None (ignora .htaccess), así que el blindaje de la carpeta
 # de subidas (ver storage/uploads/.htaccess) se replica acá directo en la config de Apache:
@@ -42,3 +45,16 @@ RUN printf '%s\n' \
 
 # Establecer permisos correctos
 RUN chown -R www-data:www-data /var/www/html
+
+# Producción: sin errores en pantalla (también lo controla APP_DEBUG) y sin anunciar versiones.
+RUN printf '%s\n' 'expose_php = Off' 'display_errors = Off' 'log_errors = On' 'error_log = /dev/stderr' \
+        'upload_max_filesize = 3M' 'post_max_size = 8M' > /usr/local/etc/php/conf.d/produccion.ini \
+    && printf '%s\n' 'ServerTokens Prod' 'ServerSignature Off' > /etc/apache2/conf-available/produccion.conf \
+    && a2enconf produccion
+
+# Al arrancar: puerto de Render ($PORT) y permisos del disco de subidas. Ver docker-entrypoint.sh.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# (el sed saca los fin de línea CRLF por si el archivo se guardó desde Windows: con CRLF el
+# script no arranca y el contenedor se cae)
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod +x /usr/local/bin/docker-entrypoint.sh
+CMD ["/usr/local/bin/docker-entrypoint.sh"]

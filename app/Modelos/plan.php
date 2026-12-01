@@ -27,12 +27,23 @@ class Plan {
 
     // Datos del plan vigente de la empresa actual, o null si por algún motivo no tiene
     // suscripción (no debería pasar para una empresa dada de alta por registrar.php).
+    //
+    // Vigencia: si la suscripción paga se canceló (o Mercado Pago no pudo cobrar), vigente_hasta
+    // tiene la fecha hasta la que ya está pagado. Pasada esa fecha rige el plan Básico. Los
+    // datos no se tocan: solo se aplican los límites del Básico para cargar cosas nuevas.
+    // También devuelve vigente_hasta y plan_contratado (el de la suscripción, aunque ya no rija).
     public static function obtenerActual() {
         $mysqli = obtenerConexion();
         $fkIdEmpresa = empresaActual();
         $stmt = $mysqli->prepare(
-            "SELECT P.idplan, P.nombre, P.limite_usuarios, P.limite_productos, P.limite_ventas_mes
-             FROM suscripciones S INNER JOIN planes P ON P.idplan = S.fk_idplan
+            "SELECT P.idplan, P.nombre, P.limite_usuarios, P.limite_productos, P.limite_ventas_mes, P.precio_mensual,
+                    S.vigente_hasta, S.fecha_proxima_facturacion, S.fk_idplan AS plan_contratado
+             FROM suscripciones S
+             INNER JOIN planes P ON P.idplan = IF(
+                 S.vigente_hasta IS NULL OR S.vigente_hasta >= CURDATE(),
+                 S.fk_idplan,
+                 (SELECT B.idplan FROM planes B WHERE B.nombre = 'Basico' LIMIT 1)
+             )
              WHERE S.fk_idempresa = ?"
         );
         $stmt->bind_param("i", $fkIdEmpresa);
@@ -55,9 +66,10 @@ class Plan {
         return $aResultado;
     }
 
-    // No hay cambiarPlan(): el admin de una empresa no puede cambiarse el plan (sería pasarse
-    // gratis a Premium). Mientras no exista cobro de suscripciones, el dueño de la plataforma
-    // cambia el plan a mano en la tabla suscripciones.
+    // No hay cambiarPlan(): el plan solo cambia cuando Mercado Pago confirma el pago (ver
+    // app/Servicios/SuscripcionService.php). El dueño de la plataforma igual puede asignar un
+    // plan a mano en la tabla suscripciones (fk_idplan, con vigente_hasta en NULL), por ejemplo
+    // para una cortesía.
 
     // Las tres funciones de abajo devuelven ['alcanzado' => bool, 'usado' => int, 'limite' => int|null]
     // — se usan tanto para bloquear en el servidor como para mostrar el uso en el dashboard.

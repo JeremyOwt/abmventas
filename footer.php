@@ -1,9 +1,12 @@
 
       <!-- Footer -->
-      <footer class="sticky-footer bg-white">
+      <footer class="sticky-footer sv-pie">
         <div class="container my-auto">
           <div class="copyright text-center my-auto">
-            <span><a href="https://depcsuite.com" target="_blank">Patrocinado por JeremyOwt</a></span>
+            <span>Sistema de Ventas</span> ·
+            <a href="terminos.php">Términos y condiciones</a> ·
+            <a href="privacidad.php">Privacidad</a> ·
+            <a href="mailto:<?php echo e(SECRETO_SOPORTE_EMAIL); ?>">Soporte</a>
           </div>
         </div>
       </footer>
@@ -26,12 +29,12 @@
       <div class="modal-dialog" role="document">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title" id="exampleModalLabel">Desea salir del sistema?</h5>
+            <h5 class="modal-title" id="exampleModalLabel">¿Cerrar sesión?</h5>
             <button class="close" type="button" data-dismiss="modal" aria-label="Close">
-              <span aria-hidden="true">×</span>
+              <span aria-hidden="true">&times;</span>
             </button>
           </div>
-          <div class="modal-body">Hacer clic en "Cerrar sesión" si deseas finalizar tu sesión actual.</div>
+          <div class="modal-body">Vas a salir del sistema en este dispositivo.</div>
           <div class="modal-footer">
             <button class="btn btn-secondary" type="button" data-dismiss="modal">Cancelar</button>
             <button type="submit" class="btn btn-primary" name="btnCerrar">Cerrar sesión</button>
@@ -41,6 +44,20 @@
     </div>
   </form>
   <script>
+  // Listados: búsqueda, orden y paginación. order: [] respeta el orden que ya trae el servidor.
+  if (window.jQuery && jQuery.fn.DataTable) {
+    jQuery(".sv-datatable").each(function () {
+      var tabla = jQuery(this);
+      // En celulares cada fila se muestra como tarjeta: cada celda lleva el título de su columna.
+      var titulos = tabla.find("thead th").map(function () { return jQuery(this).text().trim(); }).get();
+      tabla.find("tbody tr").each(function () {
+        jQuery(this).children("td").each(function (i) { if (titulos[i]) { this.setAttribute("data-label", titulos[i]); } });
+      });
+      if (tabla.find("tbody tr").length > 0) {
+        tabla.DataTable({ pageLength: 25, order: [], autoWidth: false, columnDefs: [{ targets: -1, orderable: false }] });
+      }
+    });
+  }
   // Evita envíos dobles (doble clic en Guardar mientras el servidor todavía está procesando):
   // el segundo envío del mismo formulario se ignora. Se escucha en document para correr después
   // de los onclick="return confirm(...)": si el usuario canceló, el envío ya viene prevenido.

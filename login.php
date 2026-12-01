@@ -26,7 +26,7 @@ function loginBloqueado($mysqli, $ip, $usuario) {
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
   $txtUsuario = trim($_POST["txtUsuario"] ?? "");
   $txtClave = $_POST["txtClave"] ?? "";
-  $ip = $_SERVER["REMOTE_ADDR"] ?? "";
+  $ip = ipCliente();
 
   $mysqli = obtenerConexion();
 
@@ -85,129 +85,80 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
   <!-- Custom fonts for this template-->
   <link href="vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
-  <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Custom styles for this template-->
+  <script src="js/tema.js"></script>
   <link href="css/sb-admin-2.min.css" rel="stylesheet">
+  <link href="css/tema.css" rel="stylesheet">
 
 </head>
 
-<body class="bg-gradient-primary">
+<body class="sv-acceso">
+  <button type="button" class="sv-boton-icono sv-tema sv-acceso-tema" data-sv-tema aria-pressed="false" title="Cambiar a modo oscuro"><i class="fas fa-moon" aria-hidden="true"></i><i class="fas fa-sun" aria-hidden="true"></i><span class="sr-only">Modo oscuro</span></button>
 
   <div class="container">
-
-    <!-- Outer Row -->
     <div class="row justify-content-center">
-
       <div class="col-xl-10 col-lg-12 col-md-9">
-
-        <div class="card o-hidden border-0 shadow-lg my-5">
+        <a class="sv-acceso-marca" href="bienvenida.php"><span class="sv-logo" aria-hidden="true">SV</span> Sistema de Ventas</a>
+        <div class="card o-hidden mb-5">
           <div class="card-body p-0">
-            <!-- Nested Row within Card Body -->
-            <div class="row">
-              <div class="col-lg-6 d-none d-lg-block bg-login-image d-flex align-items-center justify-content-center">
-                <svg id="animated-svg" width="500" height="500" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-                  <!-- Laptop base -->
-                  <rect x="50" y="120" width="100" height="50" fill="#4e73df" rx="8" />
-
-                  <!-- Laptop screen -->
-                  <rect x="55" y="80" width="90" height="45" fill="#ffffff" stroke="#2e59d9" stroke-width="2" rx="4" />
-
-                  <!-- Head -->
-                  <circle id="head" cx="100" cy="60" r="15" fill="#f6c23e" />
-
-                  <!-- Body -->
-                  <path id="body" d="M85 75 Q100 90 115 75 Q110 100 90 100 Z" fill="#36b9cc" />
-
-                  <!-- Hands -->
-                  <circle cx="80" cy="85" r="5" fill="#f6c23e" />
-                  <circle cx="120" cy="85" r="5" fill="#f6c23e" />
-                </svg>
+            <div class="row no-gutters">
+              <div class="col-lg-6 d-none d-lg-flex bg-login-image sv-panel-acceso">
+                <div>
+                  <h2>Vendé, controlá el stock y facturá en un solo lugar.</h2>
+                  <ul>
+                    <li><i class="fas fa-check" aria-hidden="true"></i> Factura electrónica ARCA (A, B y C)</li>
+                    <li><i class="fas fa-check" aria-hidden="true"></i> Stock al día en cada venta</li>
+                    <li><i class="fas fa-check" aria-hidden="true"></i> Ventas de Mercado Pago y tu tienda online</li>
+                  </ul>
+                </div>
               </div>
 
-
               <div class="col-lg-6">
-                <div class="p-5">
-                  <div class="text-center">
-                    <h1 class="h4 text-gray-900 mb-4">Bienvenido</h1>
-                  </div>
-                  <form action="" method="POST" class="user">
+                <div class="p-4 p-sm-5">
+                  <h1 class="h4 mb-1">Iniciá sesión</h1>
+                  <p class="text-muted mb-4">Entrá con el usuario de tu negocio.</p>
+                  <form action="" method="POST" class="user" novalidate>
                     <input type="hidden" name="csrf_token" value="<?php echo e(obtenerCsrfToken()); ?>">
                     <?php if (isset($_GET["expirada"])): ?>
-                      <div class="alert alert-warning" role="alert">
-                        Tu sesión se cerró por inactividad. Volvé a iniciar sesión.
-                      </div>
+                      <div class="alert alert-warning" role="alert">Tu sesión se cerró por inactividad. Volvé a iniciar sesión.</div>
                     <?php endif; ?>
                     <?php if (isset($_GET["creada"])): ?>
-                      <div class="alert alert-success" role="alert">
-                        Tu negocio se creó correctamente. Iniciá sesión para empezar.
-                      </div>
+                      <div class="alert alert-success" role="alert">Tu negocio se creó correctamente. Iniciá sesión para empezar.</div>
                     <?php endif; ?>
                     <?php if (isset($msg)): ?>
-                      <div class="alert alert-danger" role="alert">
-                        <?php echo e($msg); ?>
-                      </div>
+                      <div class="alert alert-danger" role="alert"><?php echo e($msg); ?></div>
                     <?php endif; ?>
                     <div class="form-group">
-                      <input type="text" class="form-control form-control-user" id="txtUsuario" name="txtUsuario" aria-describedby="emailHelp" placeholder="Usuario">
+                      <label for="txtUsuario">Usuario</label>
+                      <input type="text" class="form-control form-control-user" id="txtUsuario" name="txtUsuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="100" autofocus>
                     </div>
                     <div class="form-group">
-                      <input type="password" class="form-control form-control-user" id="txtClave" name="txtClave" placeholder="Clave">
+                      <label for="txtClave">Contraseña</label>
+                      <input type="password" class="form-control form-control-user" id="txtClave" name="txtClave" autocomplete="current-password" required maxlength="200">
                     </div>
-                    <button type="submit" class="btn btn-primary btn-user btn-block">
-                      Entrar
-                    </button>
+                    <button type="submit" class="btn btn-primary btn-user btn-block">Entrar</button>
                   </form>
+                  <div class="text-center mt-3">
+                    <a class="small" href="olvide-clave.php">¿Olvidaste tu contraseña?</a>
+                  </div>
                   <hr>
-                  <div class="text-center">
-                    <a class="small" href="registrar.php">Crear mi negocio</a>
+                  <div class="text-center small">
+                    ¿Todavía no tenés cuenta? <a href="registrar.php">Creá tu negocio gratis</a>
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-
+        <p class="text-center small text-muted mb-4"><a class="text-muted" href="terminos.php">Términos y condiciones</a> · <a class="text-muted" href="privacidad.php">Privacidad</a></p>
       </div>
-
     </div>
-
   </div>
 
-  <!-- Bootstrap core JavaScript-->
   <script src="vendor/jquery/jquery.min.js"></script>
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-
-  <!-- Core plugin JavaScript-->
-  <script src="vendor/jquery-easing/jquery.easing.min.js"></script>
-
-  <!-- Custom scripts for all pages-->
-  <script src="js/sb-admin-2.min.js"></script>
-  <!-- Custom scripts for this page-->
-  <!-- Anime.js CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
-
-<script>
-  anime({
-    targets: '#head',
-    translateY: [-5, 5],
-    direction: 'alternate',
-    loop: true,
-    duration: 1000,
-    easing: 'easeInOutSine'
-  });
-
-  anime({
-    targets: '#body',
-    scale: [1, 1.05],
-    direction: 'alternate',
-    loop: true,
-    duration: 2000,
-    easing: 'easeInOutQuad'
-  });
-</script>
-
-
 </body>
 
 </html>

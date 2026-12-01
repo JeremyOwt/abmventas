@@ -3,7 +3,7 @@
 include_once "app/Core/config.php";
 requerirLogin();
 include_once "app/Modelos/producto.php";
-$pg = "Listado de productos";
+$pg = "Productos";
 
 $producto = new Producto();
 
@@ -50,7 +50,9 @@ include_once("header.php");
                     <?php endif; ?>
                 </div>
             </div>
-          <table class="table table-hover border">
+          <div class="table-responsive">
+          <table class="table table-hover border sv-datatable">
+            <thead>
             <tr>
                 <th>Foto</th>
                 <th>Nombre</th>
@@ -60,6 +62,8 @@ include_once("header.php");
                 <?php if (esAdministrador()): ?><th>Margen</th><?php endif; ?>
                 <th>Acciones</th>
             </tr>
+            </thead>
+            <tbody>
             <?php foreach ($aProductos as $producto): ?>
               <tr>
                   <td>
@@ -91,7 +95,9 @@ include_once("header.php");
                   </td>
               </tr>
             <?php endforeach; ?>
+            </tbody>
           </table>
+          </div>
           </form>
 
         </div>

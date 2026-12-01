@@ -1,127 +1,69 @@
-<!-- Sidebar -->
-<ul class="navbar-nav bg-gradient-primary sidebar sidebar-dark accordion" id="accordionSidebar">
+<?php
+// Menú lateral. Se incluye desde header.php (ya hay sesión iniciada).
+include_once __DIR__ . "/app/Modelos/empresa.php";
+include_once __DIR__ . "/app/Modelos/plan.php";
 
-<!-- Sidebar - Brand -->
-<a class="sidebar-brand d-flex align-items-center justify-content-center" href="index.php">
-  <div class="sidebar-brand-icon rotate-n-15">
-    <i class="far fa-credit-card"></i>
+$menuEmpresa = Empresa::obtenerActual();
+$menuPlan = Plan::obtenerActual();
+$menuPagina = basename($_SERVER["SCRIPT_NAME"] ?? "");
+$menuEsNuevaVenta = $menuPagina === "venta-formulario.php" && empty($_GET["id"]);
+
+// Qué entrada del menú queda resaltada según la página actual.
+$menuActivo = [
+    "index.php" => "inicio",
+    "venta-formulario.php" => $menuEsNuevaVenta ? "nueva-venta" : "ventas",
+    "venta-listado.php" => "ventas", "factura-afip.php" => "ventas",
+    "rentabilidad.php" => "rentabilidad",
+    "producto-listado.php" => "productos", "producto-formulario.php" => "productos",
+    "tipoproducto-listado.php" => "tipos", "tipoproducto-formulario.php" => "tipos",
+    "movimiento-listado.php" => "movimientos",
+    "cliente-listado.php" => "clientes", "cliente-formulario.php" => "clientes",
+    "usuario-listado.php" => "usuarios", "usuario-formulario.php" => "usuarios",
+    "empresa-datos.php" => "negocio", "empresa-plan.php" => "plan", "integraciones.php" => "integraciones",
+    "mi-cuenta.php" => "cuenta",
+][$menuPagina] ?? "";
+
+function menuLink($clave, $activo, $url, $icono, $texto) {
+    $esActivo = $clave === $activo;
+    echo '<a class="sv-link' . ($esActivo ? ' activo' : '') . '" href="' . e($url) . '"' . ($esActivo ? ' aria-current="page"' : '') . '>'
+        . '<i class="fas ' . e($icono) . '" aria-hidden="true"></i><span>' . e($texto) . '</span></a>';
+}
+
+$menuNombre = $menuEmpresa["razon_social"] ?? "Mi negocio";
+$menuIniciales = mb_strtoupper(mb_substr(preg_replace('/[^\p{L}\p{N} ]/u', '', $menuNombre), 0, 1) ?: "S");
+$palabras = preg_split('/\s+/', trim(preg_replace('/[^\p{L}\p{N} ]/u', '', $menuNombre)));
+if (count($palabras) > 1 && $palabras[1] !== "") {
+    $menuIniciales .= mb_strtoupper(mb_substr($palabras[1], 0, 1));
+}
+?>
+<div class="sv-fondo-menu" aria-hidden="true"></div>
+<nav class="sv-sidebar" id="menuLateral" aria-label="Menú principal">
+  <div class="d-flex align-items-start">
+    <a class="sv-marca" href="index.php">
+      <span class="sv-logo" aria-hidden="true"><?php echo e($menuIniciales); ?></span>
+      <span><strong><?php echo e($menuNombre); ?></strong><small>Plan <?php echo e($menuPlan["nombre"] ?? "Básico"); ?></small></span>
+    </a>
+    <button type="button" class="sv-cerrar-menu" data-sv-cerrar-menu aria-label="Cerrar menú"><i class="fas fa-times" aria-hidden="true"></i></button>
   </div>
-  <div class="sidebar-brand-text mx-3">ABM Ventas</div>
-</a>
 
-<!-- Divider -->
-<hr class="sidebar-divider my-0">
+  <?php menuLink("inicio", $menuActivo, "index.php", "fa-home", "Inicio"); ?>
+  <?php menuLink("nueva-venta", $menuActivo, "venta-formulario.php", "fa-cash-register", "Nueva venta"); ?>
 
-<!-- Nav Item - Dashboard -->
-<li class="nav-item active">
-  <a class="nav-link" href="index.php">
-    <i class="fas fa-fw fa-tachometer-alt"></i>
-    <span>Inicio</span></a>
-</li>
+  <div class="sv-seccion">Ventas</div>
+  <?php menuLink("ventas", $menuActivo, "venta-listado.php", "fa-receipt", "Ventas y facturas"); ?>
+  <?php menuLink("clientes", $menuActivo, "cliente-listado.php", "fa-user-friends", "Clientes"); ?>
+  <?php if (esAdministrador()): menuLink("rentabilidad", $menuActivo, "rentabilidad.php", "fa-chart-line", "Rentabilidad"); endif; ?>
 
-<!-- Divider -->
-<hr class="sidebar-divider">
+  <div class="sv-seccion">Stock</div>
+  <?php menuLink("productos", $menuActivo, "producto-listado.php", "fa-boxes", "Productos"); ?>
+  <?php menuLink("tipos", $menuActivo, "tipoproducto-listado.php", "fa-tags", "Categorías"); ?>
+  <?php if (esAdministrador()): menuLink("movimientos", $menuActivo, "movimiento-listado.php", "fa-exchange-alt", "Movimientos de stock"); endif; ?>
 
-<!-- Heading -->
-<div class="sidebar-heading">
-  Administración
-</div>
-
-<!-- Nav Item - Pages Collapse Menu -->
-<li class="nav-item">
-  <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#collapseClientes" aria-expanded="true" aria-controls="collapseClientes">
-    <i class="fas fa-fw fa-cog"></i>
-    <span>Clientes</span>
-  </a>
-  <div id="collapseClientes" class="collapse" aria-labelledby="headingTwo" data-parent="#accordionSidebar">
-    <div class="bg-white py-2 collapse-inner rounded">
-      <a class="collapse-item" href="cliente-formulario.php">Nuevo cliente</a>
-      <a class="collapse-item" href="cliente-listado.php">Listado de clientes</a>
-    </div>
-  </div>
-</li>
-
-<!-- Nav Item - Utilities Collapse Menu -->
-<li class="nav-item">
-  <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#collapseProductos" aria-expanded="true" aria-controls="collapseProductos">
-    <i class="fas fa-fw fa-wrench"></i>
-    <span>Productos</span>
-  </a>
-  <div id="collapseProductos" class="collapse" aria-labelledby="headingUtilities" data-parent="#accordionSidebar">
-    <div class="bg-white py-2 collapse-inner rounded">
-      <?php if (esAdministrador()): ?>
-      <a class="collapse-item" href="producto-formulario.php">Nuevo producto</a>
-      <?php endif; ?>
-      <a class="collapse-item" href="producto-listado.php">Listado de productos</a>
-      <a class="collapse-item" href="tipoproducto-listado.php">Tipo de productos</a>
-      <?php if (esAdministrador()): ?>
-      <a class="collapse-item" href="movimiento-listado.php">Movimientos de stock</a>
-      <?php endif; ?>
-    </div>
-  </div>
-</li>
-
-<!-- Divider -->
-<hr class="sidebar-divider">
-
-<!-- Nav Item - Pages Collapse Menu -->
-<li class="nav-item">
-  <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#collapseVentas" aria-expanded="true" aria-controls="collapseVentas">
-    <i class="fas fa-fw fa-folder"></i>
-    <span>Ventas</span>
-  </a>
-  <div id="collapseVentas" class="collapse" aria-labelledby="headingPages" data-parent="#accordionSidebar">
-    <div class="bg-white py-2 collapse-inner rounded">
-      <a class="collapse-item" href="venta-formulario.php">Nueva venta</a>
-      <a class="collapse-item" href="venta-listado.php">Listado de ventas</a>
-      <?php if (esAdministrador()): ?>
-      <a class="collapse-item" href="rentabilidad.php">Rentabilidad</a>
-      <?php endif; ?>
-    </div>
-  </div>
-</li>
-
-<?php if (esAdministrador()): ?>
-<!-- Divider -->
-<hr class="sidebar-divider d-none d-md-block">
-<li class="nav-item">
-  <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#collapseUsuario" aria-expanded="true" aria-controls="collapseUsuario">
-    <i class="fas fa-fw fa-users"></i>
-    <span>Usuarios</span>
-  </a>
-  <div id="collapseUsuario" class="collapse" aria-labelledby="headingPages" data-parent="#accordionSidebar">
-    <div class="bg-white py-2 collapse-inner rounded">
-      <a class="collapse-item" href="usuario-formulario.php">Nuevo usuario</a>
-      <a class="collapse-item" href="usuario-listado.php">Listado de usuarios</a>
-    </div>
-  </div>
-</li>
-<li class="nav-item">
-  <a class="nav-link" href="empresa-datos.php">
-    <i class="fas fa-fw fa-store"></i>
-    <span>Datos del negocio</span>
-  </a>
-</li>
-<li class="nav-item">
-  <a class="nav-link" href="empresa-plan.php">
-    <i class="fas fa-fw fa-layer-group"></i>
-    <span>Mi plan</span>
-  </a>
-</li>
-<li class="nav-item">
-  <a class="nav-link" href="integraciones.php">
-    <i class="fas fa-fw fa-plug"></i>
-    <span>Integraciones</span>
-  </a>
-</li>
-<?php endif; ?>
-<!-- Divider -->
-<hr class="sidebar-divider d-none d-md-block">
-
-<!-- Sidebar Toggler (Sidebar) -->
-<div class="text-center d-none d-md-inline">
-  <button type="button" class="rounded-circle border-0" id="sidebarToggle"></button>
-</div>
-
-</ul>
-<!-- End of Sidebar -->
+  <?php if (esAdministrador()): ?>
+  <div class="sv-seccion">Negocio</div>
+  <?php menuLink("negocio", $menuActivo, "empresa-datos.php", "fa-store", "Datos y facturación"); ?>
+  <?php menuLink("usuarios", $menuActivo, "usuario-listado.php", "fa-users", "Usuarios"); ?>
+  <?php menuLink("integraciones", $menuActivo, "integraciones.php", "fa-plug", "Integraciones"); ?>
+  <?php menuLink("plan", $menuActivo, "empresa-plan.php", "fa-layer-group", "Mi plan"); ?>
+  <?php endif; ?>
+</nav>

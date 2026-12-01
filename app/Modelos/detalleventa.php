@@ -42,13 +42,17 @@ class DetalleVenta {
         $mysqli = obtenerConexion();
         $idVenta = intval($idVenta);
         $stmt = $mysqli->prepare(
-            "SELECT D.iddetalle, D.fk_idproducto, P.nombre AS producto, D.cantidad, D.precio_unitario, D.costo_unitario, D.descuento_linea, D.subtotal
+            "SELECT D.iddetalle, D.fk_idproducto, P.nombre AS producto, P.alicuota_iva, D.cantidad, D.precio_unitario, D.costo_unitario, D.descuento_linea, D.subtotal
              FROM detalle_venta D
+             INNER JOIN ventas V ON V.idventa = D.fk_idventa
              INNER JOIN productos P ON P.idproducto = D.fk_idproducto
-             WHERE D.fk_idventa = ?
+             WHERE D.fk_idventa = ? AND V.fk_idempresa = ?
              ORDER BY D.iddetalle ASC"
         );
-        $stmt->bind_param("i", $idVenta);
+        // Siempre filtrado por la empresa de la sesión: sin esto, cualquiera podía ver las líneas
+        // de una venta ajena cambiando el id en la URL.
+        $idEmpresa = intval(empresaActual());
+        $stmt->bind_param("ii", $idVenta, $idEmpresa);
         $stmt->execute();
         $resultado = $stmt->get_result();
         $aResultado = array();

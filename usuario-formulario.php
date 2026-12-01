@@ -5,7 +5,7 @@ requerirRol(["administrador"]);
 include_once "app/Modelos/usuario.php";
 include_once "app/Modelos/plan.php";
 
-$pg = "Edición de usuario";
+$pg = "Usuario";
 
 $usuario = new Usuario();
 $usuario->cargarFormulario($_REQUEST);
@@ -81,7 +81,9 @@ include_once "header.php";
                     <a href="usuario-listado.php" class="btn btn-primary mr-2">Listado</a>
                     <a href="usuario-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                     <button type="submit" class="btn btn-success mr-2" id="btnGuardar" name="btnGuardar">Guardar</button>
-                    <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar">Borrar</button>
+                    <?php if (intval($_GET["id"] ?? 0) > 0): ?>
+                    <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar" onclick="return confirm('¿Seguro que querés borrarlo? No se puede deshacer.');">Borrar</button>
+                    <?php endif; ?>
                 </div>
             </div>
 

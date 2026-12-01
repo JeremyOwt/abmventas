@@ -162,7 +162,11 @@ foreach ($lineas as $linea) {
 if ($exito) {
     $mysqli->commit();
     $mysqli->close();
-    responder(true);
+    // Primero se le contesta a WooCommerce y después, si el negocio lo activó, se factura.
+    terminarRespuesta(json_encode(["recibido" => true, "procesado" => true]));
+    require_once __DIR__ . "/app/Servicios/FacturacionService.php";
+    FacturacionService::facturarAutomaticamente($venta->idventa);
+    exit;
 } else {
     $mysqli->rollback();
     $mysqli->close();

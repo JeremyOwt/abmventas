@@ -3,7 +3,7 @@
 include_once "app/Core/config.php";
 requerirLogin();
 include_once "app/Modelos/venta.php";
-$pg = "Listado de ventas";
+$pg = "Ventas y facturas";
 
 $venta = new Venta();
 $aVentas = $venta->cargarGrilla();
@@ -20,7 +20,9 @@ include_once("header.php");
                   <a href="venta-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
               </div>
           </div>
-          <table class="table table-hover border">
+          <div class="table-responsive">
+          <table class="table table-hover border sv-datatable">
+            <thead>
             <tr>
                 <th style="width: 170px;">Fecha</th>
                 <th style="width: 90px;">Canal</th>
@@ -31,6 +33,8 @@ include_once("header.php");
                 <th style="width: 100px;">Estado</th>
                 <th style="width: 110px;">Acciones</th>
             </tr>
+            </thead>
+            <tbody>
             <?php foreach ($aVentas as $venta): ?>
               <tr class="<?php echo e($venta->estado === 'anulada' ? 'text-muted' : ''); ?>">
                   <td><?php echo e(date_format(date_create($venta->fecha), "d/m/Y H:i")); ?></td>
@@ -51,20 +55,28 @@ include_once("header.php");
                       <?php else: ?>
                       <span class="badge badge-success">Completada</span>
                       <?php endif; ?>
+                      <?php if ($venta->factura): ?>
+                      <div class="small mt-1 text-nowrap" title="Factura autorizada por ARCA"><i class="fas fa-check-circle text-success" aria-hidden="true"></i> Fact. <?php echo e($venta->factura); ?></div>
+                      <?php if ($venta->tiene_nota_credito): ?><div class="small text-muted text-nowrap">Con nota de crédito</div><?php endif; ?>
+                      <?php elseif (in_array($venta->factura_estado, ["error", "rechazado", "pendiente"], true) && $venta->estado !== "anulada"): ?>
+                      <div class="small mt-1"><a class="text-danger" href="factura-afip.php?idventa=<?php echo e($venta->idventa); ?>"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> Factura sin emitir: revisar</a></div>
+                      <?php endif; ?>
                   </td>
                   <td>
-                      <a href="venta-formulario.php?id=<?php echo e($venta->idventa); ?>" title="Ver/editar"><i class="fas fa-search"></i></a>
-                      <a href="comprobante-pdf.php?id=<?php echo e($venta->idventa); ?>" target="_blank" title="Comprobante PDF" class="ml-2"><i class="fas fa-file-pdf"></i></a>
+                      <a href="venta-formulario.php?id=<?php echo e($venta->idventa); ?>" title="Ver detalle" aria-label="Ver detalle"><i class="fas fa-search"></i></a>
+                      <a href="comprobante-pdf.php?id=<?php echo e($venta->idventa); ?>" target="_blank" title="Comprobante PDF (no válido como factura)" aria-label="Comprobante PDF" class="ml-2"><i class="fas fa-file-pdf"></i></a>
                       <?php if ($venta->estado !== 'anulada'): ?>
-                      <a href="mercadopago-pagar.php?idventa=<?php echo e($venta->idventa); ?>" title="Cobrar con Mercado Pago" class="ml-2"><i class="fas fa-money-bill-wave"></i></a>
-                      <?php if (esAdministrador()): ?>
-                      <a href="factura-afip.php?idventa=<?php echo e($venta->idventa); ?>" title="Factura AFIP" class="ml-2"><i class="fas fa-receipt"></i></a>
+                      <a href="mercadopago-pagar.php?idventa=<?php echo e($venta->idventa); ?>" title="Cobrar con Mercado Pago" aria-label="Cobrar con Mercado Pago" class="ml-2"><i class="fas fa-money-bill-wave"></i></a>
                       <?php endif; ?>
+                      <?php if ($venta->estado !== 'anulada' || ($venta->factura && esAdministrador())): ?>
+                      <a href="factura-afip.php?idventa=<?php echo e($venta->idventa); ?>" title="Factura electrónica (ARCA)" aria-label="Factura electrónica" class="ml-2"><i class="fas fa-receipt"></i></a>
                       <?php endif; ?>
                   </td>
               </tr>
             <?php endforeach; ?>
+            </tbody>
           </table>
+          </div>
         </div>
         <!-- /.container-fluid -->
 

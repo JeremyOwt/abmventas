@@ -3,7 +3,7 @@
 include_once "app/Core/config.php";
 requerirLogin();
 include_once "app/Modelos/cliente.php";
-$pg = "Listado de clientes";
+$pg = "Clientes";
 
 $cliente = new Cliente();
 $aClientes = $cliente->obtenerTodos();
@@ -20,7 +20,9 @@ include_once("header.php");
                     <a href="cliente-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                 </div>
             </div>
-          <table class="table table-hover border">
+          <div class="table-responsive">
+          <table class="table table-hover border sv-datatable">
+            <thead>
             <tr>
                 <th>CUIT</th>
                 <th>Nombre</th>
@@ -29,6 +31,8 @@ include_once("header.php");
                 <th>Correo</th>
                 <th>Acciones</th>
             </tr>
+            </thead>
+            <tbody>
             <?php foreach ($aClientes as $cliente): ?>
               <tr>
                   <td><?php echo e($cliente->cuit); ?></td>
@@ -41,7 +45,9 @@ include_once("header.php");
                   </td>
               </tr>
             <?php endforeach; ?>
+            </tbody>
           </table>
+          </div>
         </div>
         <!-- /.container-fluid -->
 

@@ -64,6 +64,7 @@ $html = '
     ' . (!empty($emisor["cuit"]) ? '<p>CUIT: ' . htmlspecialchars($emisor["cuit"]) . '</p>' : '') . '
     ' . (!empty($emisor["domicilio"]) ? '<p>' . htmlspecialchars($emisor["domicilio"]) . '</p>' : '') . '
     <h2>Comprobante de venta N° ' . $numeroComprobante . '</h2>
+    <p><strong>DOCUMENTO NO VÁLIDO COMO FACTURA</strong></p>
 </div>
 
 <table class="datos-comprobante">

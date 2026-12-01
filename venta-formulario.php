@@ -8,8 +8,9 @@ include_once "app/Modelos/producto.php";
 include_once "app/Modelos/movimientostock.php";
 include_once "app/Modelos/detalleventa.php";
 include_once "app/Modelos/plan.php";
+require_once "app/Servicios/FacturacionService.php";
 
-$pg = "Edición de venta";
+$pg = empty($_GET["id"]) ? "Nueva venta" : "Venta";
 
 $venta = new Venta();
 $venta->cargarFormulario($_REQUEST);
@@ -130,6 +131,14 @@ if($_POST){
             }
         }
     } else if(isset($_POST["btnBorrar"])){
+        // Anular repone stock y saca la venta de la facturación: solo un administrador. Si un
+        // vendedor pudiera, podría cobrar en efectivo, anular la venta y quedarse con la plata
+        // sin que el stock ni los reportes muestren nada raro.
+        if (!esAdministrador()) {
+            setFlash("Solo un administrador puede anular ventas.", "danger");
+            header("Location: venta-formulario.php?id=" . intval($_REQUEST["id"] ?? 0));
+            exit;
+        }
         // Se relee la venta y sus líneas de la base en vez de confiar en el formulario.
         $ventaAAnular = new Venta();
         $ventaAAnular->idventa = intval($_REQUEST["id"] ?? 0);
@@ -159,6 +168,15 @@ if($_POST){
             }
             $mysqli->commit();
             $mysqli->close();
+            // Si la venta ya tenía factura electrónica, ante ARCA sigue vigente hasta que se emita
+            // la nota de crédito: se lleva al administrador directo a esa pantalla.
+            $factura = FacturacionService::comprobante($ventaAAnular->idventa, "factura");
+            if ($factura && $factura["estado"] === "autorizado") {
+                setFlash("Venta anulada y stock repuesto. Esta venta tenía Factura " . $factura["tipo"]
+                    . ": emití la nota de crédito para cancelarla también ante ARCA.", "warning");
+                header("Location: factura-afip.php?idventa=" . intval($ventaAAnular->idventa));
+                exit;
+            }
             setFlash("Venta anulada correctamente. Se repuso el stock.");
         } else {
             $mysqli->rollback();
@@ -221,7 +239,7 @@ include_once("header.php");
                     <a href="venta-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                     <?php if ($venta->estado !== "anulada"): ?>
                     <button type="submit" class="btn btn-success mr-2" id="btnGuardar" name="btnGuardar">Guardar</button>
-                    <?php if (!$esNueva): ?>
+                    <?php if (!$esNueva && esAdministrador()): ?>
                     <input type="hidden" name="txtMotivoAnulacion" id="txtMotivoAnulacion" value="">
                     <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar" onclick="return fConfirmarAnulacion();">Anular</button>
                     <?php endif; ?>
@@ -235,44 +253,32 @@ include_once("header.php");
                         <?php echo e($msg["texto"]); ?>
                     </div>
                 <?php endif; ?>
-                    <label for="txtFechaNac" class="d-block">Fecha y hora:</label>
-                    <select required class="form-control d-inline" name="txtDia" id="txtDia" style="width: 80px">
-                        <option value="" selected disabled>DD</option>
+                    <?php
+                    // Venta nueva: arranca con la fecha y hora actuales (lo habitual es cargarla en el momento).
+                    $fechaForm = date_create($venta->fecha != "" ? $venta->fecha : "now");
+                    $anioForm = intval(date_format($fechaForm, "Y"));
+                    ?>
+                    <label for="txtDia" class="d-block">Fecha y hora:</label>
+                    <div class="d-flex flex-wrap" style="gap:8px">
+                    <select required class="form-control" name="txtDia" id="txtDia" style="width: 84px" aria-label="Día">
                         <?php for($i=1; $i <= 31; $i++): ?>
-                            <?php if($venta->fecha != "" && $i == date_format(date_create($venta->fecha), "d")): ?>
-                            <option selected><?php echo e($i); ?></option>
-                            <?php else: ?>
-                            <option><?php echo e($i); ?></option>
-                            <?php endif; ?>
+                        <option <?php echo $i == intval(date_format($fechaForm, "d")) ? "selected" : ""; ?>><?php echo e($i); ?></option>
                         <?php endfor; ?>
                     </select>
-                    <select required class="form-control d-inline" name="txtMes" id="txtMes" style="width: 80px">
-                        <option value="" selected disabled>MM</option>
+                    <select required class="form-control" name="txtMes" id="txtMes" style="width: 84px" aria-label="Mes">
                         <?php for($i=1; $i <= 12; $i++): ?>
-                            <?php if($venta->fecha != "" && $i == date_format(date_create($venta->fecha), "m")): ?>
-                            <option selected><?php echo e($i); ?></option>
-                            <?php else: ?>
-                            <option><?php echo e($i); ?></option>
-                            <?php endif; ?>
+                        <option <?php echo $i == intval(date_format($fechaForm, "m")) ? "selected" : ""; ?>><?php echo e($i); ?></option>
                         <?php endfor; ?>
                     </select>
-                    <select required class="form-control d-inline" name="txtAnio" id="txtAnio" style="width: 100px">
-                        <option value="" selected disabled>YYYY</option>
-                        <?php for($i=1900; $i <= date("Y"); $i++): ?>
-                         <?php if($venta->fecha != "" && $i == date_format(date_create($venta->fecha), "Y")): ?>
-                            <option selected><?php echo e($i); ?></option>
-                            <?php else: ?>
-                            <option><?php echo e($i); ?></option>
-                            <?php endif; ?>
+                    <select required class="form-control" name="txtAnio" id="txtAnio" style="width: 104px" aria-label="Año">
+                        <?php for($i=min($anioForm, intval(date("Y")) - 5); $i <= intval(date("Y")); $i++): ?>
+                        <option <?php echo $i == $anioForm ? "selected" : ""; ?>><?php echo e($i); ?></option>
                         <?php endfor; ?>
                     </select>
-                    <?php if($venta->fecha == ""): ?>
-                    <input type="time" required="" class="form-control d-inline" style="width: 120px" name="txtHora" id="txtHora" value="00:00">
-                    <?php else: ?>
-                    <input type="time" required="" class="form-control d-inline" style="width: 120px" name="txtHora" id="txtHora" value="<?php echo e(date_format(date_create($venta->fecha), "H:i")); ?>">
-                    <?php endif; ?>
+                    <input type="time" required class="form-control" style="width: 130px" name="txtHora" id="txtHora" aria-label="Hora" value="<?php echo e(date_format($fechaForm, "H:i")); ?>">
+                    </div>
                 </div>
-                <div class="col-6 form-group">
+                <div class="col-12 col-md-6 form-group">
                     <label for="lstCliente">Cliente:</label>
                     <select required="" class="form-control" data-live-search="true" name="lstCliente" id="lstCliente" <?php echo e($venta->estado === "anulada" ? "disabled" : ""); ?>>
                         <option value="" disabled selected>Seleccionar</option>
@@ -285,11 +291,11 @@ include_once("header.php");
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-3 form-group">
+                <div class="col-6 col-md-3 form-group">
                     <label for="txtEnvio">Costo de envío:</label>
                     <input type="number" min="0" step="0.01" class="form-control" name="txtEnvio" id="txtEnvio" value="<?php echo e($venta->costo_envio); ?>" <?php echo e($venta->estado === "anulada" ? "disabled" : ""); ?>>
                 </div>
-                <div class="col-3 form-group">
+                <div class="col-6 col-md-3 form-group">
                     <label for="txtImpuestos">Impuestos:</label>
                     <input type="number" min="0" step="0.01" class="form-control" name="txtImpuestos" id="txtImpuestos" value="<?php echo e($venta->impuestos); ?>" <?php echo e($venta->estado === "anulada" ? "disabled" : ""); ?>>
                     <small class="text-muted">Gastos de la venta, no se le cobran al cliente — solo restan de la ganancia real.</small>
@@ -298,7 +304,7 @@ include_once("header.php");
                 <?php if ($esNueva): ?>
                 <div class="col-12 form-group">
                     <label>Productos:</label>
-                    <div class="table-responsive">
+                    <div class="table-responsive sv-carrito">
                         <table class="table table-sm" id="tablaCarrito">
                             <thead>
                                 <tr>
@@ -314,7 +320,7 @@ include_once("header.php");
                     </div>
                     <button type="button" class="btn btn-secondary btn-sm" id="btnAgregarLinea"><i class="fas fa-plus"></i> Agregar producto</button>
                 </div>
-                <div class="col-6 form-group">
+                <div class="col-12 col-md-6 form-group">
                     <label>Total:</label>
                     <input type="text" class="form-control" id="txtTotalDisplay" value="$ 0,00" disabled>
                 </div>
@@ -344,10 +350,11 @@ include_once("header.php");
                         </table>
                     </div>
                 </div>
-                <div class="col-6 form-group">
+                <div class="col-12 col-md-6 form-group">
                     <label>Total:</label>
                     <input type="text" class="form-control" value="$ <?php echo e(number_format($venta->total, 2, ",", ".")); ?>" disabled>
                 </div>
+                <?php if (esAdministrador()): // costos y ganancia: solo administradores ?>
                 <?php
                     $costoProductosVenta = array_sum(array_map(function($linea) {
                         return $linea["costo_unitario"] * $linea["cantidad"];
@@ -366,6 +373,7 @@ include_once("header.php");
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
                 <?php endif; ?>
             </div>
           </form>
@@ -386,7 +394,7 @@ function fConfirmarAnulacion(){
 }
 
 <?php if ($esNueva): ?>
-const productosDisponibles = <?php echo json_encode(array_map(function($p) { return ["id" => $p->idproducto, "nombre" => $p->nombre]; }, $aProductos)); ?>;
+const productosDisponibles = <?php echo json_encode(array_map(function($p) { return ["id" => $p->idproducto, "nombre" => $p->nombre]; }, $aProductos), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
 function fFormatoMoneda(valor){
     return Intl.NumberFormat("es-AR", {style: 'currency', currency: 'ARS'}).format(valor);
@@ -443,11 +451,11 @@ function fProductoCambiado(e){
 function fNuevaFila(){
     const fila = document.createElement('tr');
     fila.innerHTML =
-        '<td><select class="form-control lstProductoLinea" name="producto[]" required></select></td>' +
-        '<td><input type="number" class="form-control txtCantidadLinea" name="cantidad[]" min="1" value="1" required></td>' +
-        '<td><input type="text" class="form-control txtPrecioLinea" value="$ 0,00" disabled></td>' +
-        '<td><input type="text" class="form-control txtSubtotalLinea" value="$ 0,00" disabled></td>' +
-        '<td><button type="button" class="btn btn-outline-danger btn-sm btnQuitarLinea">&times;</button></td>';
+        '<td data-label="Producto"><select class="form-control lstProductoLinea" name="producto[]" required aria-label="Producto"></select></td>' +
+        '<td data-label="Cantidad"><input type="number" class="form-control txtCantidadLinea" name="cantidad[]" min="1" max="999999" value="1" required aria-label="Cantidad" inputmode="numeric"></td>' +
+        '<td data-label="Precio unit."><input type="text" class="form-control txtPrecioLinea" value="$ 0,00" disabled aria-label="Precio unitario"></td>' +
+        '<td data-label="Subtotal"><input type="text" class="form-control txtSubtotalLinea" value="$ 0,00" disabled aria-label="Subtotal"></td>' +
+        '<td class="sv-quitar"><button type="button" class="btn btn-outline-danger btn-sm btnQuitarLinea" aria-label="Quitar producto">&times;</button></td>';
     fCargarOpcionesProducto(fila.querySelector('.lstProductoLinea'));
     document.getElementById('cuerpoCarrito').appendChild(fila);
     fila.querySelector('.lstProductoLinea').addEventListener('change', fProductoCambiado);

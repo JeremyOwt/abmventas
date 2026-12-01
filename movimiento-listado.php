@@ -42,7 +42,9 @@ include_once "header.php";
             </div>
           </div>
 
+          <div class="table-responsive">
           <table class="table table-hover border">
+            <thead>
             <tr>
                 <th>Fecha</th>
                 <th>Producto</th>
@@ -52,6 +54,8 @@ include_once "header.php";
                 <th>Usuario</th>
                 <th>Motivo</th>
             </tr>
+            </thead>
+            <tbody>
             <?php foreach ($aMovimientos as $mov): ?>
               <tr>
                   <td><?php echo e(date_format(date_create($mov["fecha"]), "d/m/Y H:i")); ?></td>
@@ -63,14 +67,16 @@ include_once "header.php";
                   </td>
                   <td><?php echo e($mov["cantidad_anterior"]); ?> &rarr; <?php echo e($mov["cantidad_nueva"]); ?></td>
                   <td><?php echo e($mov["cantidad_nueva"]); ?></td>
-                  <td><?php echo e($mov["usuario"] ? htmlspecialchars($mov["usuario"]) : "-"); ?></td>
+                  <td><?php echo e($mov["usuario"] ?: "-"); ?></td>
                   <td><?php echo htmlspecialchars($mov["motivo"]); ?></td>
               </tr>
             <?php endforeach; ?>
             <?php if (count($aMovimientos) === 0): ?>
               <tr><td colspan="7" class="text-center text-muted py-3">Todavía no hay movimientos de stock registrados.</td></tr>
             <?php endif; ?>
+            </tbody>
           </table>
+          </div>
 
         </div>
         <!-- /.container-fluid -->

@@ -10,14 +10,34 @@ include_once "app/Modelos/localidad.php";
 $cliente = new Cliente();
 $cliente->cargarFormulario($_REQUEST);
 
-$pg = "Listado de clientes";
+$pg = "Cliente";
 
 if ($_POST) {
     if (!verificarCsrfToken($_POST["csrf_token"] ?? "")) {
         die("Error de seguridad (CSRF).");
     }
 
+    // Validación en el servidor (el navegador se puede saltear).
+    $errorCliente = null;
     if (isset($_POST["btnGuardar"])) {
+        $nombreCliente = trim($_POST["txtNombre"] ?? "");
+        $correoCliente = trim($_POST["txtCorreo"] ?? "");
+        $documentoCliente = preg_replace('/\D/', '', (string)($_POST["txtCuit"] ?? ""));
+        if ($nombreCliente === "") {
+            $errorCliente = "Cargá el nombre del cliente.";
+        } elseif (mb_strlen($nombreCliente) > 150 || mb_strlen($correoCliente) > 150 || mb_strlen(trim($_POST["txtTelefono"] ?? "")) > 50) {
+            $errorCliente = "Algún dato es demasiado largo.";
+        } elseif ($correoCliente !== "" && !filter_var($correoCliente, FILTER_VALIDATE_EMAIL)) {
+            $errorCliente = "El correo no es válido.";
+        } elseif ($documentoCliente !== "" && !in_array(strlen($documentoCliente), [7, 8, 11], true)) {
+            $errorCliente = "El CUIT tiene 11 números y el DNI 7 u 8.";
+        }
+    }
+
+    if (isset($_POST["btnGuardar"]) && $errorCliente !== null) {
+        $msg["texto"] = $errorCliente;
+        $msg["codigo"] = "alert-danger";
+    } else if (isset($_POST["btnGuardar"])) {
         if (isset($_GET["id"]) && $_GET["id"] > 0) {
             //Actualizo un cliente existente
             $cliente->actualizar();
@@ -90,7 +110,9 @@ include_once "header.php";
                     <a href="cliente-listado.php" class="btn btn-primary mr-2">Listado</a>
                     <a href="cliente-formulario.php" class="btn btn-primary mr-2">Nuevo</a>
                     <button type="submit" class="btn btn-success mr-2" id="btnGuardar" name="btnGuardar">Guardar</button>
-                    <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar">Borrar</button>
+                    <?php if (intval($_GET["id"] ?? 0) > 0): ?>
+                    <button type="submit" class="btn btn-danger" id="btnBorrar" name="btnBorrar" onclick="return confirm('¿Seguro que querés borrarlo? No se puede deshacer.');">Borrar</button>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="row">
@@ -99,8 +121,18 @@ include_once "header.php";
                     <input type="text" required class="form-control" name="txtNombre" id="txtNombre" value="<?php echo e($cliente->nombre); ?>">
                 </div>
                 <div class="col-6 form-group">
-                    <label for="txtCuit">CUIT:</label>
-                    <input type="text" required class="form-control" name="txtCuit" id="txtCuit" value="<?php echo e($cliente->cuit); ?>" maxlength="11">
+                    <label for="txtCuit">CUIT o DNI:</label>
+                    <input type="text" required class="form-control" name="txtCuit" id="txtCuit" value="<?php echo e($cliente->cuit); ?>" maxlength="13" inputmode="numeric">
+                    <small class="text-muted">CUIT (11 dígitos) para Factura A; DNI o CUIT para Factura B.</small>
+                </div>
+                <div class="col-6 form-group">
+                    <label for="lstCondicionIva">Condición frente al IVA:</label>
+                    <select class="form-control" name="lstCondicionIva" id="lstCondicionIva">
+                        <?php $condicionActual = intval($cliente->condicion_iva_id ?: 5); foreach (Cliente::CONDICIONES_IVA as $codigo => $nombreCondicion): ?>
+                        <option value="<?php echo e($codigo); ?>" <?php echo $codigo === $condicionActual ? "selected" : ""; ?>><?php echo e($nombreCondicion); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="text-muted">ARCA exige informarla en cada factura.</small>
                 </div>
                 <div class="col-6 form-group">
                     <label for="txtCorreo">Correo:</label>

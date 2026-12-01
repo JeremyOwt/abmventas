@@ -1,8 +1,74 @@
+# Despliegue en Render (ver DEPLOY.md). Plan PAGO a propósito: el plan free se duerme a los 15
+# minutos sin tráfico y no admite disco persistente, así que se perderían las imágenes subidas.
 services:
   - type: web
     name: sistema-ventas
-    env: docker
-    plan: free
+    runtime: docker
+    plan: 0.5c-512mb
+    region: virginia
     dockerfilePath: ./Dockerfile
-    ports:
-      - 10000:80
+    healthCheckPath: /healthz.php
+    # Imágenes de productos: lo único que la app guarda en disco. Todo lo que no esté bajo
+    # mountPath se borra en cada deploy o reinicio.
+    disk:
+      name: uploads
+      mountPath: /var/www/html/storage/uploads
+      sizeGB: 1
+    envVars:
+      # Base de datos MySQL (Render no tiene MySQL administrado: ver DEPLOY.md).
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_NAME
+        sync: false
+      # "1" si el proveedor de MySQL exige conexión cifrada (la mayoría de los administrados).
+      - key: DB_SSL
+        value: "0"
+      - key: APP_URL
+        sync: false
+      # 64 caracteres hex. Generarla una vez y guardarla aparte: si se pierde, hay que volver a
+      # cargar todas las credenciales de integraciones de todas las empresas.
+      - key: APP_ENCRYPTION_KEY
+        sync: false
+      - key: MP_WEBHOOK_URL
+        sync: false
+      - key: WOOCOMMERCE_WEBHOOK_URL
+        sync: false
+      - key: SOPORTE_EMAIL
+        sync: false
+      - key: MAIL_PROVIDER
+        value: brevo
+      - key: MAIL_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Sistema de Ventas
+      # Cobro de los planes: tu cuenta de Mercado Pago (ver DEPLOY.md).
+      - key: MP_PLATAFORMA_ACCESS_TOKEN
+        sync: false
+      - key: MP_PLATAFORMA_WEBHOOK_SECRET
+        sync: false
+      # Facturación electrónica ARCA (ver DEPLOY.md, punto 3b).
+      - key: ARCA_ENTORNO
+        value: homologacion
+      - key: ARCA_CUIT
+        sync: false
+      - key: ARCA_CERT
+        sync: false
+      - key: ARCA_KEY
+        sync: false
+      # Identidad del proveedor para los legales (ver DEPLOY.md).
+      - key: LEGAL_TITULAR
+        sync: false
+      - key: LEGAL_CUIT
+        sync: false
+      - key: LEGAL_DOMICILIO
+        sync: false
+      - key: APP_DEBUG
+        value: "0"

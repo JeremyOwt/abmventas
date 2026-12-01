@@ -14,3 +14,9 @@ vendor/myclabs
 vendor/paragonie
 vendor/psr
 vendor/setasign
+
+# Certificados y claves de ARCA: en producción llegan por variable de entorno
+*.key
+*.crt
+*.pem
+*.csr

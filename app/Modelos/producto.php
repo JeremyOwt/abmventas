@@ -21,6 +21,7 @@ class Producto {
     private $stock_minimo;
     private $precio;
     private $costo;
+    private $alicuota_iva;
     private $descripcion;
     private $imagen;
 
@@ -29,7 +30,11 @@ class Producto {
         $this->stock_minimo = 0;
         $this->precio = 0.0;
         $this->costo = 0.0;
+        $this->alicuota_iva = 21.0;
     }
+
+    // Alícuotas de IVA que acepta ARCA (Id de FEParamGetTiposIva => porcentaje).
+    const ALICUOTAS_IVA = ["21" => 21.0, "10.5" => 10.5, "27" => 27.0, "5" => 5.0, "2.5" => 2.5, "0" => 0.0];
 
     public function __get($atributo) {
         return $this->$atributo;
@@ -41,8 +46,10 @@ class Producto {
     }
 
     public function margen() {
-        if ($this->precio > 0) {
-            return (($this->precio - $this->costo) / $this->precio) * 100;
+        $precio = floatval($this->precio);
+        $costo = floatval($this->costo);
+        if ($precio > 0) {
+            return (($precio - $costo) / $precio) * 100;
         }
         return 0;
     }
@@ -60,6 +67,8 @@ class Producto {
         $this->stock_minimo = isset($request["txtStockMinimo"])? $request["txtStockMinimo"]: 0;
         $this->precio = isset($request["txtPrecio"])? $request["txtPrecio"]: 0;
         $this->costo = isset($request["txtCosto"])? $request["txtCosto"]: 0;
+        $alicuota = (string)($request["lstAlicuotaIva"] ?? "21");
+        $this->alicuota_iva = self::ALICUOTAS_IVA[$alicuota] ?? 21.0;
         $this->descripcion = isset($request["txtDescripcion"])? $request["txtDescripcion"] : "";
     }
 
@@ -72,9 +81,10 @@ class Producto {
         $precio = floatval($this->precio);
         $costo = floatval($this->costo);
         $stmt = $mysqli->prepare(
-            "INSERT INTO productos (fk_idempresa, nombre, sku, fk_idtipoproducto, cantidad, stock_minimo, precio, costo, descripcion, imagen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO productos (fk_idempresa, nombre, sku, fk_idtipoproducto, cantidad, stock_minimo, precio, costo, alicuota_iva, descripcion, imagen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->bind_param("issiiiddss", $fkIdEmpresa, $this->nombre, $this->sku, $fkIdTipoProducto, $cantidad, $stockMinimo, $precio, $costo, $this->descripcion, $this->imagen);
+        $alicuotaIva = floatval($this->alicuota_iva ?? 21);
+        $stmt->bind_param("issiiidddss", $fkIdEmpresa, $this->nombre, $this->sku, $fkIdTipoProducto, $cantidad, $stockMinimo, $precio, $costo, $alicuotaIva, $this->descripcion, $this->imagen);
         if (!$stmt->execute()) {
             error_log("Error al insertar producto: " . $stmt->error);
         }
@@ -95,9 +105,10 @@ class Producto {
         $idproducto = intval($this->idproducto);
         $fkIdEmpresa = empresaActual();
         $stmt = $mysqli->prepare(
-            "UPDATE productos SET nombre = ?, sku = ?, fk_idtipoproducto = ?, cantidad = ?, stock_minimo = ?, precio = ?, costo = ?, descripcion = ?, imagen = ? WHERE idproducto = ? AND fk_idempresa = ?"
+            "UPDATE productos SET nombre = ?, sku = ?, fk_idtipoproducto = ?, cantidad = ?, stock_minimo = ?, precio = ?, costo = ?, alicuota_iva = ?, descripcion = ?, imagen = ? WHERE idproducto = ? AND fk_idempresa = ?"
         );
-        $stmt->bind_param("ssiiiddssii", $this->nombre, $this->sku, $fkIdTipoProducto, $cantidad, $stockMinimo, $precio, $costo, $this->descripcion, $this->imagen, $idproducto, $fkIdEmpresa);
+        $alicuotaIva = floatval($this->alicuota_iva ?? 21);
+        $stmt->bind_param("ssiiidddssii", $this->nombre, $this->sku, $fkIdTipoProducto, $cantidad, $stockMinimo, $precio, $costo, $alicuotaIva, $this->descripcion, $this->imagen, $idproducto, $fkIdEmpresa);
         $exito = $stmt->execute();
         if (!$exito) {
             error_log("Error al actualizar producto: " . $stmt->error);
@@ -221,7 +232,7 @@ class Producto {
         $idproducto = intval($this->idproducto);
         $fkIdEmpresa = empresaActual();
         $stmt = $mysqli->prepare(
-            "SELECT idproducto, fk_idempresa, nombre, sku, fk_idtipoproducto, cantidad, stock_minimo, precio, costo, descripcion, imagen FROM productos WHERE idproducto = ? AND fk_idempresa = ?"
+            "SELECT idproducto, fk_idempresa, nombre, sku, fk_idtipoproducto, cantidad, stock_minimo, precio, costo, alicuota_iva, descripcion, imagen FROM productos WHERE idproducto = ? AND fk_idempresa = ?"
         );
         $stmt->bind_param("ii", $idproducto, $fkIdEmpresa);
         $stmt->execute();
@@ -237,6 +248,7 @@ class Producto {
             $this->stock_minimo = $fila["stock_minimo"];
             $this->precio = $fila["precio"];
             $this->costo = $fila["costo"];
+            $this->alicuota_iva = $fila["alicuota_iva"];
             $this->descripcion = $fila["descripcion"];
             $this->imagen = $fila["imagen"];
         }

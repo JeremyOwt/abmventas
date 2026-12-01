@@ -24,6 +24,9 @@ class Venta {
     private $cantidad_lineas;
     private $cantidad_unidades;
     private $resumen_productos;
+    private $factura;
+    private $tiene_nota_credito;
+    private $factura_estado;
 
     public function __construct(){
         $this->total = 0.0;
@@ -230,7 +233,12 @@ class Venta {
                     V.estado,
                     COUNT(D.iddetalle) AS cantidad_lineas,
                     SUM(D.cantidad) AS cantidad_unidades,
-                    GROUP_CONCAT(P.nombre, ' x', D.cantidad ORDER BY D.iddetalle SEPARATOR ', ') AS resumen_productos
+                    GROUP_CONCAT(P.nombre, ' x', D.cantidad ORDER BY D.iddetalle SEPARATOR ', ') AS resumen_productos,
+                    (SELECT CONCAT(F.tipo, ' ', LPAD(F.punto_venta, 5, '0'), '-', LPAD(F.numero, 8, '0')) FROM comprobantes F
+                      WHERE F.fk_idventa = V.idventa AND F.clase = 'factura' AND F.estado = 'autorizado') AS factura,
+                    (SELECT COUNT(*) FROM comprobantes N
+                      WHERE N.fk_idventa = V.idventa AND N.clase = 'nota_credito' AND N.estado = 'autorizado') AS tiene_nota_credito,
+                    (SELECT E.estado FROM comprobantes E WHERE E.fk_idventa = V.idventa AND E.clase = 'factura') AS factura_estado
                 FROM ventas V
                 INNER JOIN clientes C ON C.idcliente = V.fk_idcliente
                 LEFT JOIN detalle_venta D ON D.fk_idventa = V.idventa
@@ -255,6 +263,9 @@ class Venta {
             $entidadAux->cantidad_lineas = intval($fila["cantidad_lineas"]);
             $entidadAux->cantidad_unidades = intval($fila["cantidad_unidades"]);
             $entidadAux->resumen_productos = $fila["resumen_productos"];
+            $entidadAux->factura = $fila["factura"];
+            $entidadAux->tiene_nota_credito = intval($fila["tiene_nota_credito"]) > 0;
+            $entidadAux->factura_estado = $fila["factura_estado"];
             $aResultado[] = $entidadAux;
         }
         $stmt->close();
@@ -271,7 +282,7 @@ class Venta {
         $stmt = $mysqli->prepare(
             "SELECT
                 V.idventa, V.fecha, V.total, V.estado,
-                C.nombre AS cliente, C.cuit AS cliente_cuit, C.correo AS cliente_correo
+                C.nombre AS cliente, C.cuit AS cliente_cuit, C.correo AS cliente_correo, C.condicion_iva_id AS cliente_condicion_iva
              FROM ventas V
              INNER JOIN clientes C ON C.idcliente = V.fk_idcliente
              WHERE V.idventa = ? AND V.fk_idempresa = ?"

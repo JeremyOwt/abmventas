@@ -4,10 +4,25 @@ require_once __DIR__ . '/../Core/conexion.php';
 
 class Cliente
 {
+    // Condición frente al IVA del cliente, con los códigos de ARCA (FEParamGetCondicionIvaReceptor).
+    // La RG 5616 obliga a informarla en cada comprobante electrónico.
+    const CONDICIONES_IVA = [
+        5 => "Consumidor Final",
+        1 => "IVA Responsable Inscripto",
+        6 => "Responsable Monotributo",
+        13 => "Monotributista Social",
+        16 => "Monotributo Trabajador Independiente Promovido",
+        4 => "IVA Sujeto Exento",
+        7 => "Sujeto No Categorizado",
+        15 => "IVA No Alcanzado",
+        10 => "IVA Liberado – Ley N° 19.640",
+    ];
+
     public $idcliente;
     public $fk_idempresa;
     public $nombre;
     public $cuit;
+    public $condicion_iva_id;
     public $correo;
     public $telefono;
     public $fecha_nac;
@@ -21,7 +36,10 @@ class Cliente
     {
         $this->idcliente = isset($request["id"]) ? intval($request["id"]) : 0;
         $this->nombre = isset($request["txtNombre"]) ? trim($request["txtNombre"]) : "";
-        $this->cuit = isset($request["txtCuit"]) ? trim($request["txtCuit"]) : "";
+        // Solo dígitos: se acepta 20-12345678-9 o 20123456789 y se guarda sin guiones.
+        $this->cuit = isset($request["txtCuit"]) ? preg_replace('/[^0-9]/', '', (string)$request["txtCuit"]) : "";
+        $condicion = isset($request["lstCondicionIva"]) ? intval($request["lstCondicionIva"]) : 5;
+        $this->condicion_iva_id = isset(self::CONDICIONES_IVA[$condicion]) ? $condicion : 5;
         $this->correo = isset($request["txtCorreo"]) ? trim($request["txtCorreo"]) : "";
         $this->telefono = isset($request["txtTelefono"]) ? trim($request["txtTelefono"]) : "";
         if (isset($request["txtFechaNac"]) && $request["txtFechaNac"] !== "") {
@@ -39,7 +57,7 @@ class Cliente
     public function insertar()
     {
         $mysqli = obtenerConexion();
-        $sql = "INSERT INTO clientes (fk_idempresa, nombre, cuit, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        $sql = "INSERT INTO clientes (fk_idempresa, nombre, cuit, condicion_iva_id, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) {
             { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
@@ -51,7 +69,8 @@ class Cliente
         $fkIdProvincia = !empty($this->fk_idprovincia) ? intval($this->fk_idprovincia) : null;
         $fkIdLocalidad = $this->fk_idlocalidad !== null && $this->fk_idlocalidad !== "" ? intval($this->fk_idlocalidad) : null;
         $fechaNac = !empty($this->fecha_nac) ? $this->fecha_nac : null;
-        $stmt->bind_param("isssssii", $fkIdEmpresa, $this->nombre, $this->cuit, $this->correo, $this->telefono, $fechaNac, $fkIdProvincia, $fkIdLocalidad);
+        $condicionIva = $this->condicion_iva_id !== null && $this->condicion_iva_id !== "" ? intval($this->condicion_iva_id) : null;
+        $stmt->bind_param("ississsii", $fkIdEmpresa, $this->nombre, $this->cuit, $condicionIva, $this->correo, $this->telefono, $fechaNac, $fkIdProvincia, $fkIdLocalidad);
         if (!$stmt->execute()) {
             { error_log("Error en query: " . $stmt->error); die("Error interno al guardar los datos."); }
         }
@@ -63,7 +82,7 @@ class Cliente
     public function actualizar()
     {
         $mysqli = obtenerConexion();
-        $sql = "UPDATE clientes SET nombre = ?, cuit = ?, correo = ?, telefono = ?, fecha_nac = ?, fk_idprovincia = ?, fk_idlocalidad = ? WHERE idcliente = ? AND fk_idempresa = ?";
+        $sql = "UPDATE clientes SET nombre = ?, cuit = ?, condicion_iva_id = ?, correo = ?, telefono = ?, fecha_nac = ?, fk_idprovincia = ?, fk_idlocalidad = ? WHERE idcliente = ? AND fk_idempresa = ?";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) {
             { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
@@ -72,7 +91,8 @@ class Cliente
         $fkIdLocalidad = $this->fk_idlocalidad !== null && $this->fk_idlocalidad !== "" ? intval($this->fk_idlocalidad) : null;
         $idcliente = intval($this->idcliente);
         $fkIdEmpresa = empresaActual();
-        $stmt->bind_param("sssssiiii", $this->nombre, $this->cuit, $this->correo, $this->telefono, $this->fecha_nac, $fkIdProvincia, $fkIdLocalidad, $idcliente, $fkIdEmpresa);
+        $condicionIva = $this->condicion_iva_id !== null && $this->condicion_iva_id !== "" ? intval($this->condicion_iva_id) : null;
+        $stmt->bind_param("ssisssiiii", $this->nombre, $this->cuit, $condicionIva, $this->correo, $this->telefono, $this->fecha_nac, $fkIdProvincia, $fkIdLocalidad, $idcliente, $fkIdEmpresa);
         if (!$stmt->execute()) {
             { error_log("Error en query: " . $stmt->error); die("Error interno al guardar los datos."); }
         }
@@ -130,7 +150,7 @@ class Cliente
     public function obtenerPorId()
     {
         $mysqli = obtenerConexion();
-        $sql = "SELECT idcliente, nombre, cuit, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad FROM clientes WHERE idcliente = ? AND fk_idempresa = ?";
+        $sql = "SELECT idcliente, nombre, cuit, condicion_iva_id, correo, telefono, fecha_nac, fk_idprovincia, fk_idlocalidad FROM clientes WHERE idcliente = ? AND fk_idempresa = ?";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) {
             { error_log("Error en query: " . $mysqli->error); die("Error interno al guardar los datos."); }
@@ -145,6 +165,7 @@ class Cliente
             $this->fk_idempresa = $fkIdEmpresa;
             $this->nombre = $fila["nombre"];
             $this->cuit = $fila["cuit"];
+            $this->condicion_iva_id = $fila["condicion_iva_id"];
             $this->correo = $fila["correo"];
             $this->telefono = $fila["telefono"];
             $this->fecha_nac = $fila["fecha_nac"];

@@ -88,8 +88,21 @@ class MercadoPagoService {
         return self::llamarApi($accessToken, "GET", "/v1/payments/" . urlencode($mpPaymentId));
     }
 
+    // Llamada genérica a la API (la usa también SuscripcionService, con el token de la plataforma).
+    public static function solicitud($accessToken, $metodo, $endpoint, $payload = null) {
+        self::verificarConfiguracion($accessToken);
+        return self::llamarApi($accessToken, $metodo, $endpoint, $payload);
+    }
+
+    // Solo para pruebas automáticas: con APP_DEBUG activo se puede apuntar a un Mercado Pago
+    // simulado (variable de entorno MP_API_BASE_TEST). En producción siempre es la API real.
+    private static function apiBase() {
+        $base = getenv("MP_API_BASE_TEST");
+        return (SECRETO_APP_DEBUG && $base) ? rtrim($base, "/") : self::API_BASE;
+    }
+
     private static function llamarApi($accessToken, $metodo, $endpoint, $payload = null) {
-        $ch = curl_init(self::API_BASE . $endpoint);
+        $ch = curl_init(self::apiBase() . $endpoint);
         $headers = [
             "Authorization: Bearer " . $accessToken,
             "Content-Type: application/json",

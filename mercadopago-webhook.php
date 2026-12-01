@@ -73,8 +73,13 @@ try {
         }
     }
 
-    http_response_code(200);
-    echo json_encode(["recibido" => true, "procesado" => true]);
+    terminarRespuesta(json_encode(["recibido" => true, "procesado" => true]));
+    // Cobro aprobado: si el negocio activó la facturación automática, se factura la venta.
+    if ($idVenta > 0 && $estado === "aprobado") {
+        $_SESSION = ["idempresa" => $idEmpresa];
+        require_once __DIR__ . "/app/Servicios/FacturacionService.php";
+        FacturacionService::facturarAutomaticamente($idVenta);
+    }
 } catch (MercadoPagoNoConfiguradoException $e) {
     error_log("Webhook Mercado Pago recibido para empresa $idEmpresa pero no tiene credenciales configuradas: " . $e->getMessage());
     http_response_code(200);

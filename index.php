@@ -1,5 +1,10 @@
 <?php
 include_once "app/Core/config.php";
+// Quien entra a la raíz del sitio sin sesión ve la página de presentación, no el login.
+if (empty($_SESSION["nombre"])) {
+    header("Location: bienvenida.php");
+    exit;
+}
 requerirLogin();
 include_once "app/Modelos/venta.php";
 include_once "app/Modelos/producto.php";
@@ -55,7 +60,7 @@ if (esAdministrador()) {
     $topProductos = $venta->obtenerFacturacionPorProducto($anioActual, 5);
     $etiquetasProductos = array_column($topProductos, "producto");
     $datosProductos = array_column($topProductos, "total");
-    $coloresProductos = array("#4e73df", "#1cc88a", "#36b9cc", "#f6c23e", "#e74a3b");
+    $coloresProductos = array("#2f54eb", "#12855a", "#c2570c", "#7a3fd1", "#0e8fa8");
 
     $productoParaStock = new Producto();
     $productosStockBajo = $productoParaStock->obtenerConStockBajo();
@@ -294,8 +299,11 @@ include_once("header.php");
 
       <?php if (esAdministrador() && (array_sum($datosPorMes) > 0 || count($topProductos) > 0)): ?>
       <script>
-        Chart.defaults.global.defaultFontFamily = 'Nunito', '-apple-system,system-ui,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
-        Chart.defaults.global.defaultFontColor = '#858796';
+        // Colores del tema actual (claro u oscuro), leídos de css/tema.css.
+        var svCss = getComputedStyle(document.documentElement);
+        var svColor = function (v) { return svCss.getPropertyValue(v).trim(); };
+        Chart.defaults.global.defaultFontFamily = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+        Chart.defaults.global.defaultFontColor = svColor('--sv-muted');
 
         <?php if (array_sum($datosPorMes) > 0): ?>
         new Chart(document.getElementById("graficoFacturacion"), {
@@ -305,14 +313,14 @@ include_once("header.php");
             datasets: [{
               label: "Facturación",
               lineTension: 0.3,
-              backgroundColor: "rgba(78, 115, 223, 0.05)",
-              borderColor: "rgba(78, 115, 223, 1)",
+              backgroundColor: "rgba(47, 84, 235, 0.08)",
+              borderColor: svColor('--sv-primary'),
               pointRadius: 3,
-              pointBackgroundColor: "rgba(78, 115, 223, 1)",
-              pointBorderColor: "rgba(78, 115, 223, 1)",
+              pointBackgroundColor: svColor('--sv-primary'),
+              pointBorderColor: svColor('--sv-primary'),
               pointHoverRadius: 3,
-              pointHoverBackgroundColor: "rgba(78, 115, 223, 1)",
-              pointHoverBorderColor: "rgba(78, 115, 223, 1)",
+              pointHoverBackgroundColor: svColor('--sv-primary'),
+              pointHoverBorderColor: svColor('--sv-primary'),
               pointHitRadius: 10,
               pointBorderWidth: 2,
               data: <?php echo json_encode($datosPorMes); ?>,
@@ -329,17 +337,17 @@ include_once("header.php");
                   padding: 10,
                   callback: function(value) { return '$' + value.toLocaleString('es-AR'); }
                 },
-                gridLines: { color: "rgb(234, 236, 244)", zeroLineColor: "rgb(234, 236, 244)", drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] }
+                gridLines: { color: svColor('--sv-border'), zeroLineColor: svColor('--sv-border'), drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] }
               }],
             },
             legend: { display: false },
             tooltips: {
-              backgroundColor: "rgb(255,255,255)",
-              bodyFontColor: "#858796",
+              backgroundColor: svColor('--sv-surface'),
+              bodyFontColor: svColor('--sv-text-2'),
               titleMarginBottom: 10,
-              titleFontColor: '#6e707e',
+              titleFontColor: svColor('--sv-text'),
               titleFontSize: 14,
-              borderColor: '#dddfeb',
+              borderColor: svColor('--sv-border'),
               borderWidth: 1,
               xPadding: 15,
               yPadding: 15,
@@ -361,7 +369,7 @@ include_once("header.php");
         new Chart(document.getElementById("graficoProductos"), {
           type: 'doughnut',
           data: {
-            labels: <?php echo json_encode($etiquetasProductos); ?>,
+            labels: <?php echo json_encode($etiquetasProductos, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
             datasets: [{
               data: <?php echo json_encode($datosProductos); ?>,
               backgroundColor: <?php echo json_encode(array_slice($coloresProductos, 0, max(count($etiquetasProductos), 1))); ?>,
@@ -371,9 +379,9 @@ include_once("header.php");
           options: {
             maintainAspectRatio: false,
             tooltips: {
-              backgroundColor: "rgb(255,255,255)",
-              bodyFontColor: "#858796",
-              borderColor: '#dddfeb',
+              backgroundColor: svColor('--sv-surface'),
+              bodyFontColor: svColor('--sv-text-2'),
+              borderColor: svColor('--sv-border'),
               borderWidth: 1,
               xPadding: 15,
               yPadding: 15,

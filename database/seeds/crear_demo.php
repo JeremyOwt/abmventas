@@ -1,4 +1,6 @@
 <?php
+// Solo desde la consola: nunca desde el navegador.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // Crea la empresa de demo "Gamer Store Demo" con datos ficticios para mostrar en vivo.
 // Uso (desde la carpeta del proyecto):
 //      php database/seeds/crear_demo.php           (crea)

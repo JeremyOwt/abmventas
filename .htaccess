@@ -1,0 +1,24 @@
+# Lo único que se sirve por web son las páginas .php de la raíz, los recursos (css, js, img,
+# vendor de estilos) y las imágenes subidas. Todo lo demás queda bloqueado: código interno,
+# base de datos, configuración y archivos ocultos (.git, .env).
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Carpetas internas
+    RewriteRule ^(app|database|tests|node_modules)(/|$) - [F,L]
+    # Librerías de Composer (mPDF y compañía): solo se usan desde PHP
+    RewriteRule ^vendor/(?!(jquery|jquery-easing|bootstrap|fontawesome-free|chart\.js|datatables)/) - [F,L]
+    # Archivos y carpetas ocultos (.git, .env, .htaccess), salvo .well-known (certificados)
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+</IfModule>
+
+# Archivos de configuración, documentación, claves y volcados
+<FilesMatch "(\.(md|ya?ml|lock|sql|key|pem|crt|csr|sh|log|ini|bak|dist)|^composer\.json|^Dockerfile|^secretos.*\.php)$">
+    Require all denied
+</FilesMatch>
+
+# Piezas que se incluyen desde otras páginas: no se abren solas
+<FilesMatch "^(header|footer|menu|publico-header|publico-footer)\.php$">
+    Require all denied
+</FilesMatch>
